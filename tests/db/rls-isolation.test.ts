@@ -270,3 +270,19 @@ test("antes da correção: SEC-05/06/07 e RUN-01/02/03 reproduzidos no schema an
     assert.notEqual(lease.status, "dead", "RUN-03: job com tentativas esgotadas voltava à fila");
   } finally { await db.close(); }
 });
+
+// ------------------------------------------------------------------ seeds
+test("seed: catálogo é idempotente e não cria empresa; demo é separado e aplicável", async () => {
+  const { readFileSync } = await import("node:fs");
+  const db = await createMigratedDatabase();
+  try {
+    const catalog = readFileSync("supabase/seed.sql", "utf8");
+    await db.exec(catalog);
+    await db.exec(catalog);
+    assert.equal(await count(db, "select 1 from public.employee_templates"), 5);
+    assert.equal(await count(db, "select 1 from public.organizations"), 0, "catálogo não cria tenant");
+    await db.exec(`insert into auth.users (id, email) values ('30000000-0000-0000-0000-000000000001','demo@crew.test')`);
+    await db.exec(readFileSync("supabase/seed/demo.sql", "utf8"));
+    assert.equal(await count(db, "select 1 from public.organizations where slug = 'construtora-alpha'"), 1);
+  } finally { await db.close(); }
+});
