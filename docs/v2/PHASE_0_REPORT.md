@@ -1,15 +1,19 @@
 # Fase 0 — Relatório técnico: fundação segura
 
-Data: 2026-12-16 · Branch: `crew-v2/foundation` (local, **não enviada** ao GitHub) · Base: `origin/main` @ `8632f83`
+Data: 2026-12-16 · Branch: `crew-v2/foundation` · PR draft: [#6](https://github.com/VitorFalcochio/crew.os/pull/6) (não mesclado) · Base: `origin/main` @ `8632f83`
+
+**Status: Implementada — aguardando validação em staging.**
 
 Fontes: [AUDIT.md](AUDIT.md), [TECHNICAL_DEBT.md](TECHNICAL_DEBT.md), [ROADMAP.md](ROADMAP.md).
 
 ## Resumo
 
 - **Corrigido e com teste:** SEC-01 a SEC-08 e INT-02/03. Também corrigi RUN-01/02/03 e o RUN-05, porque ele violava a regra de que nada é concluído sem evidência.
-- **Testes:** 86 testes unitários e 15 testes de banco, todos passando. Os testes de banco rodam num Postgres real (PGlite) com as migrations do repositório e comprovam o isolamento entre duas organizações.
+- **Testes:** 86 testes unitários e 17 testes de banco, todos passando, localmente e no CI do GitHub. Os testes de banco rodam num Postgres real (PGlite) com as migrations do repositório e comprovam o isolamento entre duas organizações.
+- **CI:** verde nas duas execuções da branch (push e pull request).
+- **Visual:** smoke test com Playwright e comparação pixel a pixel `main` × branch em 22 telas, desktop e mobile: 0 px de diferença.
 - **Dependências:** `npm audit` mostra 0 vulnerabilidades, antes eram 8 (1 crítica).
-- **Ainda não validado:** a migration nova não foi aplicada em nenhum Supabase real e o CI nunca rodou no GitHub. Detalhes em [Problemas pendentes](#problemas-pendentes).
+- **Ainda não validado:** a migration nova não foi aplicada em nenhum Supabase real. O plano está em [STAGING_MIGRATION_VALIDATION.md](STAGING_MIGRATION_VALIDATION.md). Detalhes em [Problemas pendentes](#problemas-pendentes).
 - **Fora do escopo:** nenhuma funcionalidade nova, nenhuma mudança visual e nenhum deploy.
 
 ---
@@ -24,28 +28,32 @@ O diretório foi ligado ao histórico original sem sobrescrever nada:
 2. `git reset --mixed origin/main`: aponta para o histórico remoto sem tocar nos arquivos.
 3. Branch `crew-v2/foundation`.
 
-Não foi criado histórico independente. Não houve push nem force push.
+Não foi criado histórico independente. `origin/main` continua ancestral da branch (`git merge-base --is-ancestor`). A branch foi enviada com push normal, sem force push, e o PR [#6](https://github.com/VitorFalcochio/crew.os/pull/6) foi aberto como **draft** para a `main`. Não houve merge.
 
 Notas:
 
-- **Identidade dos commits:** autor `VitorFalcochio` com e-mail noreply do GitHub, configurada só neste repositório para não expor e-mail pessoal no repositório público.
+- **Identidade dos commits:** autor `VitorFalcochio` com e-mail noreply do GitHub, configurada só neste repositório. O repositório é público, então, antes do push, os commits locais (nunca enviados) tiveram o autor regravado para não expor e-mail pessoal. O histórico da `main` não foi tocado.
+- **Revisão antes do push:** remote confirmado; nenhum arquivo `.env` (só `.env.example`, com valores vazios); varredura das linhas adicionadas atrás de tokens e chaves (padrões `sk-`, `eyJ…`, `AKIA…`, `ghp_`, chaves privadas) sem ocorrências.
 - **`next-env.d.ts`:** é regenerado a cada build (o Next alterna entre `.next/dev/types` e `.next/types`). Restaurei antes de cada commit.
 
 ### Commits (do mais antigo ao mais recente)
 
 | Commit | Conteúdo |
 |---|---|
-| `30ea999` | Documentos da auditoria (`docs/v2`) |
-| `8d6fe86` | Dependências: SEC-08 |
-| `3907176` | SEC-01. Inclui por engano a remoção de `tests/orchestration.test.mjs`, que pertencia ao commit de testes (`0861747`) |
-| `f140988` | SEC-03 + parser monetário |
-| `ea7f22f` | SEC-04 |
-| `8f3ad5b` | INT-02, INT-03 |
-| `2d3593b` | Migration: SEC-02/05/06/07, RUN-01/02/03 |
-| `144ac3b` | Worker: RUN-01, RUN-05 |
-| `0861747` | Testes de regressão, worker real e RLS |
-| `57770c2` | Seeds: catálogo × demonstração |
-| `0735345` | CI e `.env.example` |
+| `0f95871` | Documentos da auditoria (`docs/v2`) |
+| `907761c` | Dependências: SEC-08 |
+| `bbc3733` | SEC-01. Inclui por engano a remoção de `tests/orchestration.test.mjs`, que pertencia ao commit de testes (`dbe5c15`) |
+| `f39d53d` | SEC-03 + parser monetário |
+| `92a5deb` | SEC-04 |
+| `a692d38` | INT-02, INT-03 |
+| `7052927` | Migration: SEC-02/05/06/07, RUN-01/02/03 |
+| `d1ec23c` | Worker: RUN-01, RUN-05 |
+| `dbe5c15` | Testes de regressão, worker real e RLS |
+| `8c5e592` | Seeds: catálogo × demonstração |
+| `aebde93` | CI e `.env.example` |
+| `d83cdfa` | Relatório da Fase 0 e roadmap |
+| `e35560b` | Correção do teste instável da lista de espera |
+| (seguinte) | Plano de staging, rollback de ensaio, auditoria financeira somente leitura e esta atualização |
 
 ## 2. Dependências (SEC-08)
 
@@ -59,7 +67,7 @@ Notas:
 | transitivas (`fast-uri`, `sharp`, `source-map-js`, `semver`, `cross-spawn`, `minimatch`, `brace-expansion`, `@typescript-eslint/*`) | vulneráveis | corrigidas via `npm audit fix` | sem `--force` |
 | `@electric-sql/pglite` (dev) | — | 0.6.3 | testes de banco sem Docker |
 
-O lockfile foi atualizado e commitado. As atualizações de Next e Tailwind são minor: o build passa, mas **não houve verificação visual nem navegação no app** (ver riscos).
+O lockfile foi atualizado e commitado. As atualizações de Next e Tailwind são minor; a verificação visual está na [seção 5.2](#52-smoke-test-visual-playwright).
 
 ## 3. Achados corrigidos e evidências
 
@@ -96,25 +104,47 @@ O lockfile foi atualizado e commitado. As atualizações de Next e Tailwind são
 |---|---|---|---|
 | [tests/phase0-regressions.test.ts](../../tests/phase0-regressions.test.ts) | unitário | 21 | SEC-01, SEC-03 (incluindo pelo Gateway), SEC-04, INT-02, INT-03, RUN-01, parser monetário. **13 deles falham contra o código original** (verificado restaurando temporariamente só `policy-engine.ts` e `normalizers.ts`); os outros 8 cobrem módulos que não foram revertidos nesse experimento |
 | [tests/orchestration.test.ts](../../tests/orchestration.test.ts) | unitário (worker real + [fake-supabase](../../tests/fixtures/fake-supabase.ts)) | 7 | Parada antes da aprovação, RUN-01, RUN-02 (nova aprovação após ajuste), RUN-05, job desconhecido |
-| [tests/db/rls-isolation.test.ts](../../tests/db/rls-isolation.test.ts) | **banco real** (PGlite, todas as migrations) | 15 | Isolamento entre duas organizações em 8 tabelas (leitura e escrita), usuário sem empresa, anônimo, SEC-02/05/06/07, `resolve_task_approval` (permissões, RUN-01, RUN-02), RUN-03, `claim_next_job` exclusivo do `service_role`, seeds, e **reprodução das falhas no schema anterior** |
+| [tests/db/rls-isolation.test.ts](../../tests/db/rls-isolation.test.ts) | **banco real** (PGlite, todas as migrations) | 17 | Isolamento entre duas organizações em 8 tabelas (leitura e escrita), usuário sem empresa, anônimo, SEC-02/05/06/07, `resolve_task_approval` (permissões, RUN-01, RUN-02), RUN-03, `claim_next_job` exclusivo do `service_role`, seeds e **reprodução das falhas no schema anterior**. Mais dois: o **rollback** devolve o catálogo ao estado anterior e a migration pode ser reaplicada; a **auditoria do Conta Azul** sinaliza os indícios esperados sem alterar dados |
 
 O shim do Supabase em [tests/db/pglite-supabase.ts](../../tests/db/pglite-supabase.ts) inclui os papéis `anon`, `authenticated` e `service_role`, o `auth.users`, `auth.uid()` lendo o claim do usuário (como o PostgREST faz) e os grants padrão.
 
-## 5. Resultados dos comandos (execução final, 2026-12-16)
+## 5. Resultados verificados
 
-| Comando | Resultado |
+### 5.1 Comandos: local e CI do GitHub
+
+| Comando | Local (Windows, Node 26) | CI ([run push](https://github.com/VitorFalcochio/crew.os/actions/runs/49874831504) · [run PR](https://github.com/VitorFalcochio/crew.os/actions/runs/49874964784), Ubuntu, Node 22) |
+|---|---|---|
+| `npm audit --audit-level=high` | ✅ 0 vulnerabilidades | ✅ 0 vulnerabilidades |
+| `npm run typecheck` | ✅ 0 erros | ✅ |
+| `npm run lint` | ✅ 0 problemas | ✅ |
+| `npm test` | ✅ 86/86 | ✅ 86/86 (contagem conferida no log) |
+| `npm run test:db` | ✅ 17/17 | ✅ 15/15 (as duas execuções rodaram antes dos testes de rollback e auditoria) |
+| `npm run build` | ✅ | ✅ |
+
+Antes da Fase 0: 60/60 testes, 2 deles tautológicos; `npm audit` com 1 crítica, 6 altas e 1 moderada.
+
+Os commits posteriores às execuções acima (teste da lista de espera, rollback, auditoria e documentos) disparam uma nova execução do CI no PR; o resultado dela deve ser conferido no próprio PR.
+
+### 5.2 Smoke test visual (Playwright)
+
+Feito com Playwright 1.66 e Chromium local, sobre o build de produção (`next start`), sem Supabase, em modo demo (`CREWOS_ALLOW_DEMO=true`). O fluxo real de cadastro local e onboarding foi executado.
+
+| Verificação | Resultado |
 |---|---|
-| `npm run typecheck` | ✅ 0 erros |
-| `npm run lint` | ✅ 0 problemas |
-| `npm test` | ✅ 86/86 (antes: 60/60, 2 deles tautológicos) |
-| `npm run test:db` | ✅ 15/15 (cerca de 38 s) |
-| `npm run build` | ✅ (Next 16.5.2) |
-| `npm audit` / `npm audit --omit=dev` | ✅ 0 vulnerabilidades (antes: 1 crítica, 6 altas, 1 moderada) |
-| CI no GitHub | ⚠️ **Não executado.** O workflow [ci.yml](../../.github/workflows/ci.yml) existe, mas a branch não foi enviada |
+| 29 rotas × 2 viewports (1440×900 e 390×844) | ✅ Todas responderam 200; nenhum erro de JavaScript (`pageerror`) |
+| Rotas internas após cadastro e onboarding | ✅ Todas renderizam; `/painel/lista-de-espera` redireciona para `/acesso` (SEC-01) |
+| Comparação pixel a pixel `main` × branch | ✅ **0 px de diferença** em 22 telas × 2 viewports (páginas inteiras, animações desligadas, data fixa). Builds diferentes (hashes de CSS distintos) e imagens conferidas |
+| Console | ⚠️ Um 403 por página, de `/api/integrations/google/status`. Comportamento **pré-existente e intencional**: a rota bloqueia o armazenamento local do Google com `NODE_ENV=production` sem Supabase. Não foi alterada na branch |
+| Home no mobile | ⚠️ Overflow horizontal (largura 615 px em viewport de 390 px), causado pela imagem do robô e pelos cards da landing. **Igual na `main`**, então não é regressão. Registrado como débito visual; não foi corrigido porque a etapa não altera a interface |
 
-Ambiente local: Node 26.13.1, npm 11.20.0, Windows 11. O CI usa Node 22.
+O smoke test **não** cobre os fluxos com Supabase, worker e integrações. Eles estão no [plano de staging](STAGING_MIGRATION_VALIDATION.md), seção 7.
 
-Observação: numa execução intermediária, o teste existente "a API pública registra o cadastro e não devolve dados pessoais" (`waitlist.test.ts`) falhou uma vez. Ele passou em todas as execuções seguintes (mais de 6) e a causa não foi identificada. Pode ser instável.
+### 5.3 Testes instáveis
+
+| Teste | Diagnóstico | Ação |
+|---|---|---|
+| `waitlist.test.ts`: "a API pública registra o cadastro …" | Reproduzido: **1 falha em 40** execuções isoladas no Windows. O erro é `EBUSY: resource busy or locked, rmdir` na **limpeza** do diretório temporário (`finally`), com o arquivo recém-gravado ainda retido pelo sistema ou antivírus. As asserções nunca falharam. Não afeta o CI (Linux) | `rm` com `maxRetries: 10, retryDelay: 50` (commit `e35560b`). Depois: **0 falhas em 60** execuções isoladas |
+| Suíte completa | Depois da correção: `npm test` **15×** sem falhas (86/86) e `npm run test:db` **3×** sem falhas | — |
 
 ## 6. Mudanças de comportamento (o que comunicar antes do deploy)
 
@@ -129,24 +159,26 @@ Observação: numa execução intermediária, o teste existente "a API pública 
 
 | Item | Situação | Bloqueio ou motivo |
 |---|---|---|
-| Supabase local (`supabase init/start`) | ❌ Não configurado | **Docker e Supabase CLI indisponíveis** nesta máquina. Substituí por PGlite, que roda Postgres real com as migrations, mas **não é o Supabase**: não tem PostgREST, GoTrue, Storage nem Realtime, e a versão é Postgres 19 (a do projeto Supabase pode ser outra). Os testes de RLS precisam ser repetidos em Supabase local ou staging |
-| Aplicar a migration `202612160001` em staging | ❌ Não feito | Sem acesso a banco; a orientação era não aplicar em produção |
-| CI executado | ❌ Não feito | Sem push |
-| Dados já gravados com o bug INT-02/03 | ⚠️ Não tratado | Registros importados antes da correção (valor inflado 100× ou vencimento igual ao dia da sincronização) **continuam no banco**. A próxima sincronização corrige os que agora são válidos, mas **não remove nem marca** os que passaram a ir para revisão. É preciso auditar `financial_accounts` com `source = 'conta-azul'` em staging e produção |
-| Código morto (TD-20) e formatter | ❌ Não feito | Não estava entre as etapas pedidas; ficou para não ampliar o escopo |
+| Aplicar a migration `202612160001` em staging | ❌ Não feito | Não há acesso a nenhum projeto Supabase. Plano pronto: [STAGING_MIGRATION_VALIDATION.md](STAGING_MIGRATION_VALIDATION.md), com rollback de ensaio testado ([`supabase/rollback/…down.sql`](../../supabase/rollback/202612160001_phase0_security_runtime_hardening.down.sql)) |
+| Supabase local (`supabase init/start`) | ❌ Não configurado | **Docker e Supabase CLI indisponíveis** nesta máquina. O PGlite cobre Postgres real com as migrations, mas **não é o Supabase**: não tem PostgREST, GoTrue nem grants e policies criados fora do repositório |
+| Testes de RLS via PostgREST com JWT real | ❌ Não feito | Depende do staging; os 15 casos estão listados no plano, seção 6 |
+| Dados já gravados com o bug INT-02/03 | ⚠️ Estratégia pronta, não executada | [FINANCIAL_DATA_AUDIT.md](FINANCIAL_DATA_AUDIT.md). A fase A (SQL somente leitura, testado) não rodou em banco real. A fase B (reconciliação dry-run) está proposta, não implementada. **Nenhum registro foi alterado** |
+| `CREWOS_PLATFORM_ADMIN_EMAILS` e `INTEGRATION_MODE` nos ambientes | ❌ Não feito | Sem acesso aos ambientes |
+| Overflow horizontal da home no mobile | ⚠️ Pré-existente | Existe igual na `main`; fora do escopo (sem mudança visual nesta etapa) |
+| Código morto (TD-20) e formatter | ❌ Não feito | Não estava entre as etapas pedidas |
 | SEC-09 (rate limit em memória), SEC-10, SEC-11 | ❌ Abertos | Fora do escopo pedido (SEC-01 a 07) |
-| RUN-04 (roteamento do worker por regex de cargo) | ❌ Aberto (Fase 1) | **Reconfirmado nos testes:** cargo "Analista Financeir**a**" não casa com `/financeiro/i` e cai no fluxo genérico |
-| INT-01, INT-05, PRD-01 (severidade A) | ❌ Abertos por desenho | São o escopo da Fase 1 (runtime único, adapters reais, Google por organização) |
-| PRD-02/03 (métricas padrão inventadas, agenda fixa) | ❌ Abertos | Exigem mexer na interface; previstos para a Fase 1 |
-| Separar o commit `3907176` | ⚠️ | Ele inclui a remoção do teste tautológico; não reescrevi o histórico para não arriscar |
+| RUN-04 (roteamento do worker por regex de cargo) | ❌ Aberto (Fase 1) | **Reconfirmado nos testes:** o cargo "Analista Financeir**a**" não casa com `/financeiro/i` |
+| INT-01, INT-05, PRD-01 (severidade A) | ❌ Abertos por desenho | Escopo da Fase 1 |
+| PRD-02/03 | ❌ Abertos | Exigem mudar a interface; Fase 1 |
+| Commit `bbc3733` mistura SEC-01 com a remoção do teste antigo | ⚠️ | Agora publicado; não será reescrito |
 
 ## Riscos remanescentes
 
-1. **Diferença entre PGlite e Supabase:** as policies e funções foram validadas em Postgres real, mas não na pilha Supabase (PostgREST e grants reais do projeto). A migration pode se comportar diferente se o projeto tiver policies ou grants criados fora do repositório.
-2. **Atualização de Next e Tailwind sem teste visual:** o build passa, mas nenhuma página foi aberta no navegador depois da atualização.
-3. **Tarefas em "aguardando ferramenta" sem saída automática:** o estado é honesto, mas acumula tarefas paradas até a Fase 1 entregar executores.
-4. **O Integration Engine continua sem adapter real (INT-01):** em produção, toda ação aprovada falha explicitamente, o que é correto mas não útil.
-5. **Testes do worker usam banco em memória:** ele não reproduz triggers nem RLS. O fluxo completo (trigger, job, worker) só foi coberto por partes: banco no PGlite e worker no fake.
+1. **Diferença entre PGlite e Supabase:** as policies e funções foram validadas em Postgres real, mas não na pilha Supabase. Se o projeto tiver policies ou grants criados fora do repositório, a migration pode não fechar tudo. A seção 3 do plano de staging detecta isso.
+2. **Tarefas em "aguardando ferramenta" sem saída automática:** o estado é honesto, mas acumula tarefas paradas até a Fase 1 entregar executores.
+3. **O Integration Engine continua sem adapter real (INT-01):** em produção, toda ação aprovada falha explicitamente.
+4. **Testes do worker usam banco em memória:** o fluxo completo (trigger, job, worker) só foi coberto por partes. O plano de staging, seção 7, cobre o fluxo inteiro.
+5. **Dados financeiros possivelmente errados em produção** (INT-02/03): até a auditoria rodar, os painéis financeiros de organizações com Conta Azul podem mostrar valores inflados ou vencimentos falsos.
 
 ## Critérios de conclusão da Fase 0
 
@@ -154,15 +186,16 @@ Critério de saída do roadmap: *"CI verde; nenhum achado A/C aberto; testes de 
 
 | Critério | Situação |
 |---|---|
-| CI verde | 🟡 Os mesmos comandos passam localmente; o workflow nunca rodou no GitHub |
+| CI verde | ✅ Verde no GitHub (push e PR), com 86/86 e 15/15 conferidos no log |
 | Nenhum achado A/C aberto | 🟡 Os achados A de segurança e de runtime programados para a Fase 0 (SEC-01/02/03/04, INT-02, RUN-01/02) estão fechados. Continuam abertos INT-01, INT-05 e PRD-01, que o roadmap atribui à Fase 1 |
-| Testes de RLS provando isolamento | 🟡 Executados e verdes em Postgres real (PGlite); pendente repetir em Supabase local ou staging |
+| Testes de RLS provando isolamento | 🟡 Verdes em Postgres real (PGlite), localmente e no CI; pendente repetir via PostgREST em staging |
 
-**Situação:** a Fase 0 está **concluída localmente**, com **validação pendente em staging**. Para considerá-la encerrada:
+**Status: Implementada — aguardando validação em staging.** Ela continua com esse status até que os critérios do [plano de staging](STAGING_MIGRATION_VALIDATION.md#9-critérios-de-aprovação) estejam comprovados:
 
-1. Enviar a branch e ver o CI verde.
-2. Aplicar a migration em staging e rodar os cenários de RLS contra o Supabase real.
-3. Definir `CREWOS_PLATFORM_ADMIN_EMAILS` e revisar `INTEGRATION_MODE` nos ambientes.
-4. Auditar os dados do Conta Azul importados antes da correção.
+1. Aplicar a migration num Supabase separado da produção, conferindo antes se há policies fora do repositório.
+2. Rodar os 15 casos via PostgREST e os fluxos de aprovação, recusa, ajuste e lease.
+3. Ensaiar rollback e reaplicação.
+4. Definir `CREWOS_PLATFORM_ADMIN_EMAILS` e revisar `INTEGRATION_MODE` nos ambientes.
+5. Rodar a fase A da [auditoria financeira](FINANCIAL_DATA_AUDIT.md) em staging.
 
-O desenvolvimento foi interrompido antes da Fase 1.
+Restrições mantidas: sem merge na `main`, sem deploy, sem migration em produção, sem alteração de registros financeiros. O desenvolvimento foi interrompido antes da Fase 1.

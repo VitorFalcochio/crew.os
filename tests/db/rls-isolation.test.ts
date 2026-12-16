@@ -286,3 +286,90 @@ test("seed: catálogo é idempotente e não cria empresa; demo é separado e apl
     assert.equal(await count(db, "select 1 from public.organizations where slug = 'construtora-alpha'"), 1);
   } finally { await db.close(); }
 });
+
+// ------------------------------------------------------------------ rollback (staging)
+async function phase0Catalog(db: PGlite) {
+  const fns = await db.query<{ sig: string; def: string }>(`
+    select p.oid::regprocedure::text as sig, pg_get_functiondef(p.oid) as def from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname in ('enqueue_approved_job','resolve_task_approval','claim_next_job','record_task_created_activity')
+    order by 1`);
+  const privileges = await db.query(`
+    select p.oid::regprocedure::text as sig, r.rolname, has_function_privilege(r.rolname, p.oid, 'execute') as can_execute
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    cross join (select rolname from pg_roles where rolname in ('anon','authenticated','service_role')) r
+    where n.nspname = 'public' and p.proname in ('enqueue_approved_job','resolve_task_approval','claim_next_job','record_task_created_activity')
+    order by 1, 2`);
+  const policies = await db.query(`select tablename, policyname, cmd, roles::text, qual, with_check from pg_policies
+    where schemaname = 'public' order by 1, 2`);
+  const triggers = await db.query(`select tgrelid::regclass::text as tbl, tgname from pg_trigger where not tgisinternal order by 1, 2`);
+  return { fns: fns.rows, privileges: privileges.rows, policies: policies.rows, triggers: triggers.rows };
+}
+
+test("rollback da Fase 0 restaura o schema anterior e a migration pode ser reaplicada", async () => {
+  const { readFileSync } = await import("node:fs");
+  const before = await createMigratedDatabase({ upTo: "202608110001_conta_azul_financial_sync.sql" });
+  const db = await createMigratedDatabase();
+  try {
+    const expectedBefore = await phase0Catalog(before);
+    const expectedAfter = await phase0Catalog(db);
+    assert.notDeepEqual(expectedAfter, expectedBefore, "a migration da Fase 0 altera o catálogo");
+
+    await db.exec(readFileSync("supabase/rollback/202612160001_phase0_security_runtime_hardening.down.sql", "utf8"));
+    assert.deepEqual(await phase0Catalog(db), expectedBefore, "rollback devolve policies, funções, privilégios e triggers ao estado anterior");
+
+    await db.exec(readFileSync("supabase/migrations/202612160001_phase0_security_runtime_hardening.sql", "utf8"));
+    assert.deepEqual(await phase0Catalog(db), expectedAfter, "reaplicar a migration após o rollback chega ao mesmo estado");
+  } finally { await before.close(); await db.close(); }
+});
+
+// ------------------------------------------------------------------ auditoria Conta Azul (somente leitura)
+test("auditoria Conta Azul: sinaliza indícios de INT-02/03 sem alterar nenhum dado", async () => {
+  const { readFileSync } = await import("node:fs");
+  const db = await fresh();
+  try {
+    const sync = "2026-11-10 14:00:00+00";
+    await db.exec(`
+      insert into public.integration_sync_runs (organization_id, connection_id, provider, status, started_at, completed_at)
+        values ('${ORG_A}','${INTEGRATION_A}','conta-azul','succeeded','${sync}','${sync}');
+      insert into public.financial_accounts (organization_id, external_id, customer_name, amount, due_date, direction, status, source, created_at) values
+        ('${ORG_A}','ok-1','Normal 1',100,'2026-10-01','receivable','overdue','conta-azul','${sync}'),
+        ('${ORG_A}','ok-2','Normal 2',120,'2026-10-05','receivable','overdue','conta-azul','${sync}'),
+        ('${ORG_A}','ok-3','Normal 3',90,'2026-12-01','receivable','open','conta-azul','${sync}'),
+        ('${ORG_A}','due-today','Sem vencimento',80,'2026-11-10','receivable','open','conta-azul','${sync}'),
+        ('${ORG_A}','zero','Valor ilegível',0,'2026-10-02','receivable','overdue','conta-azul','${sync}'),
+        ('${ORG_A}','x100','Valor inflado',15000,'2026-10-03','receivable','overdue','conta-azul','${sync}'),
+        ('${ORG_A}','manual-zero','Manual',0,'2026-11-10','receivable','open','manual','${sync}');
+      insert into public.financial_balances (organization_id, provider, external_account_id, account_name, balance, balance_at) values
+        ('${ORG_A}','conta-azul','acc-1','Conta corrente',123456,'${sync}');
+      update public.tasks set output_data = '{"due_total": 15390, "collection_total": 15220}' where id = '${TASK_A}';
+    `);
+    const tables = ["financial_accounts", "financial_balances", "approvals", "tasks", "integration_sync_runs"];
+    const before = await Promise.all(tables.map((t) => db.query(`select md5(string_agg(t::text, '|' order by t::text)) as h from public.${t} t`)));
+
+    const sql = readFileSync("supabase/audit/conta_azul_normalization_audit.sql", "utf8");
+    assert.doesNotMatch(sql.replace(/--.*$/gm, ""), /\b(insert|update|delete|merge|truncate|alter|drop|create|grant|revoke)\b/i, "a auditoria não contém comandos de escrita");
+    const results = await db.exec(sql);
+    const flagged = (signal: string) => results.flatMap((r) => r.rows as Record<string, unknown>[]).filter((row) => row.sinal === signal);
+
+    assert.deepEqual(flagged("A_vencimento_igual_data_do_sync").map((r) => r.external_id), ["due-today"]);
+    assert.deepEqual(flagged("B_valor_zero").map((r) => r.external_id), ["zero"], "linhas manuais não entram");
+    const outliers = flagged("C_valor_atipico");
+    assert.deepEqual(outliers.map((r) => r.external_id), ["x100"]);
+    assert.equal(Number(outliers[0].se_fosse_x100), 150);
+    const integerShare = flagged("F_proporcao_sem_centavos");
+    assert.equal(integerShare.length, 1);
+    assert.equal(Number(integerShare[0].linhas), 5);
+    assert.equal(Number(integerShare[0].pct_sem_centavos), 100, "todos os valores sintéticos são inteiros");
+    assert.equal(flagged("D_saldo_anterior_a_correcao").length, 1);
+    assert.deepEqual(flagged("E_aprovacao_de_cobranca").map((r) => r.approval_id), [APPROVAL_A]);
+    assert.deepEqual(flagged("E_tarefa_com_totais_financeiros").map((r) => r.task_id), [TASK_A]);
+    assert.equal(flagged("E_tarefa_com_totais_financeiros").some((r) => r.organization_id === ORG_B), false, "ORG_B não tem dados do Conta Azul");
+
+    const after = await Promise.all(tables.map((t) => db.query(`select md5(string_agg(t::text, '|' order by t::text)) as h from public.${t} t`)));
+    assert.deepEqual(after.map((r) => r.rows), before.map((r) => r.rows), "nenhum dado foi alterado");
+
+    const afterFix = (await db.exec(sql.replace("fix_deployed_at = 'infinity'", "fix_deployed_at = '2026-11-01 00:00:00+00'"))).flatMap((r) => r.rows as Record<string, unknown>[]);
+    assert.equal(afterFix.filter((row) => typeof row.sinal === "string").length, 0, "linhas importadas depois da correção não são sinalizadas");
+  } finally { await db.close(); }
+});

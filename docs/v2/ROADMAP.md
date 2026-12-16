@@ -21,17 +21,17 @@ Restrições: não recriar o projeto; reaproveitar Capability Registry, Action G
 
 Sem funcionalidade nova. Saída: base confiável para construir.
 
-> **Status (2026-12-16): concluída localmente, com validação pendente em staging.** Evidências e pendências em [PHASE_0_REPORT.md](PHASE_0_REPORT.md). Legenda: [x] feito e testado · [~] parcial · [ ] não feito.
+> **Status (2026-12-16): Implementada — aguardando validação em staging.** PR draft [#6](https://github.com/VitorFalcochio/crew.os/pull/6), não mesclado. Evidências e pendências em [PHASE_0_REPORT.md](PHASE_0_REPORT.md); plano de validação em [STAGING_MIGRATION_VALIDATION.md](STAGING_MIGRATION_VALIDATION.md). Legenda: [x] feito e testado · [~] parcial · [ ] não feito.
 
-- [~] Git reconciliado com `origin/main` na branch `crew-v2/foundation` (sem histórico paralelo); workflow de CI criado com typecheck, lint, test, test:db, build e `npm audit --audit-level=high`. **O CI ainda não rodou no GitHub (branch não enviada).**
-- [x] `next` 16.5.2, `zod` 4.6.7, Tailwind 4.3.5; overrides vulneráveis removidos; `npm audit` com 0 vulnerabilidades.
+- [x] Git reconciliado com `origin/main` na branch `crew-v2/foundation` (sem histórico paralelo), enviada sem force push. Workflow de CI com audit, typecheck, lint, test, test:db e build: **verde no GitHub** (push e PR).
+- [x] `next` 16.5.2, `zod` 4.6.7, Tailwind 4.3.5; overrides vulneráveis removidos; `npm audit` com 0 vulnerabilidades. Comparação visual pixel a pixel com a `main` (Playwright, 22 telas, desktop e mobile): sem diferença.
 - [x] SEC-01: painel da lista de espera restrito a administradores da plataforma (`CREWOS_PLATFORM_ADMIN_EMAILS`).
-- [x] SEC-02/05/06/07: RLS endurecida (`organization_members`, `integrations`, `subscriptions`, `approvals`, `activities`), validada em Postgres/PGlite. **Ainda não aplicada em Supabase.**
+- [~] SEC-02/05/06/07: RLS endurecida (`organization_members`, `integrations`, `subscriptions`, `approvals`, `activities`), validada em Postgres/PGlite, localmente e no CI; rollback de ensaio testado. **Ainda não aplicada em Supabase**: falta o staging.
 - [x] SEC-03: policy engine com `amountPath`; valor inválido ⇒ aprovação; `observe_only` ⇒ bloqueio. Testes de regressão.
 - [x] SEC-04: mocks só com `INTEGRATION_MODE=mock` explícito e fora de produção; nunca sobrescrevem conexão real.
-- [x] INT-02/03: parser monetário único; valor ou vencimento inválido ⇒ revisão. **Pendente:** auditar dados já importados com o bug.
+- [~] INT-02/03: parser monetário único; valor ou vencimento inválido ⇒ revisão. Estratégia de auditoria dos dados já importados em [FINANCIAL_DATA_AUDIT.md](FINANCIAL_DATA_AUDIT.md), com SQL somente leitura testado. **Pendente:** executar em staging; nenhum dado foi alterado.
 - [x] RUN-01/02/03 (+ RUN-05): retomada por tipo de aprovação; recusa e ajuste encerram ou reabrem o job; lease respeita `max_attempts`; nada é concluído sem evidência.
-- [~] Testes de RLS com duas organizações **executados em PGlite** (Postgres real com shim do Supabase); seed separado (catálogo × demo). **Supabase local não configurado: Docker e CLI indisponíveis.**
+- [~] Testes de RLS com duas organizações **executados em PGlite** (Postgres real com shim do Supabase), localmente e no CI; seed separado (catálogo × demo); teste instável da lista de espera diagnosticado e corrigido. **Pendente:** repetir via PostgREST em staging; o Supabase local não foi configurado porque Docker e CLI estão indisponíveis.
 - [~] Teste tautológico (TD-23) substituído por testes do worker real. **Pendente:** remover código morto (TD-20) e aplicar formatter.
 
 **Critério de saída:** CI verde; nenhum achado A/C aberto; testes de RLS provando isolamento entre tenants.
