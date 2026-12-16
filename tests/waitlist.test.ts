@@ -38,7 +38,7 @@ test("persiste localmente e atualiza e-mails duplicados sem criar uma segunda en
     assert.equal(persisted.leads.length, 1);
   } finally {
     process.chdir(originalDirectory);
-    await rm(directory, { recursive: true, force: true });
+    await rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
   }
 });
 
@@ -61,6 +61,6 @@ test("a API pública registra o cadastro e não devolve dados pessoais", async (
     assert.equal(persisted.leads[0].email, "api@example.com");
   } finally {
     process.chdir(originalDirectory);
-    await rm(directory, { recursive: true, force: true });
+    await rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
   }
 });
