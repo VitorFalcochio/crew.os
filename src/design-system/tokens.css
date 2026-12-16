@@ -1,0 +1,280 @@
+/*
+ * Afterme Design System — tokens.
+ *
+ * Fonte de verdade das decisões visuais. Três camadas:
+ *   1. Primitivos (--am-color-*, escalas): valores brutos. Não use direto nos componentes.
+ *   2. Semânticos (--am-bg, --am-text, --am-primary...): o que os componentes consomem.
+ *      Mudam entre tema claro (padrão) e escuro.
+ *   3. Componentes (em components.css): só referenciam semânticos e escalas.
+ *
+ * Escopo: tudo vive sob `.am-theme`. Nada é declarado em :root/body, para que o
+ * design system não altere nenhuma página existente até ser adotado explicitamente.
+ */
+
+.am-theme {
+  /* ------------------------------------------------------------ primitivos: cor */
+  /* Neutros quentes ("papel e tinta"): base de toda a interface. */
+  --am-color-neutral-0: #ffffff;
+  --am-color-neutral-25: #fbfbfa;
+  --am-color-neutral-50: #f7f7f5;
+  --am-color-neutral-100: #efefec;
+  --am-color-neutral-150: #e8e8e4;
+  --am-color-neutral-200: #e0e0db;
+  --am-color-neutral-300: #cfcfc9;
+  --am-color-neutral-400: #a6a6a0;
+  --am-color-neutral-500: #7a7a74;
+  --am-color-neutral-600: #5a5a55;
+  --am-color-neutral-700: #41413d;
+  --am-color-neutral-800: #2a2a27;
+  --am-color-neutral-850: #212120;
+  --am-color-neutral-900: #1a1a18;
+  --am-color-neutral-950: #111110;
+
+  /* Ember: a cor da marca. Usada com parcimônia (marca, foco, destaque pontual). */
+  --am-color-ember-50: #fff5ef;
+  --am-color-ember-100: #ffe6d8;
+  --am-color-ember-200: #fdc8ab;
+  --am-color-ember-300: #f9a179;
+  --am-color-ember-400: #f27a47;
+  --am-color-ember-500: #e25a22;
+  --am-color-ember-600: #c2461a;
+  --am-color-ember-700: #9c3717;
+  --am-color-ember-800: #7c2e17;
+  --am-color-ember-900: #632815;
+
+  /* Funcionais */
+  --am-color-green-50: #eef7f1;
+  --am-color-green-200: #c6e5d2;
+  --am-color-green-400: #5fbf8a;
+  --am-color-green-700: #1b6b44;
+  --am-color-amber-50: #fdf6e9;
+  --am-color-amber-200: #f2dcb0;
+  --am-color-amber-400: #e5a93f;
+  --am-color-amber-700: #87500a;
+  --am-color-red-50: #fdf1f0;
+  --am-color-red-200: #f4cdc9;
+  --am-color-red-400: #f07a6e;
+  --am-color-red-600: #c0332a;
+  --am-color-red-700: #a32a22;
+  --am-color-blue-50: #eff4fd;
+  --am-color-blue-200: #cad8f5;
+  --am-color-blue-400: #7da1ee;
+  --am-color-blue-700: #2550b5;
+
+  /* ------------------------------------------------------------ tipografia */
+  --am-font-sans: var(--am-font-geist, "Geist"), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --am-font-display: var(--am-font-instrument, "Instrument Serif"), ui-serif, Georgia, serif;
+  --am-font-mono: var(--am-font-geist-mono, "Geist Mono"), ui-monospace, "SFMono-Regular", Menlo, monospace;
+
+  /* Escala: tamanho / altura de linha. Mínimo 12px (hoje o produto usa 5–9px). */
+  --am-text-xs: 12px;     --am-leading-xs: 16px;
+  --am-text-sm: 13px;     --am-leading-sm: 20px;
+  --am-text-base: 14px;   --am-leading-base: 22px;   /* corpo do painel */
+  --am-text-md: 16px;     --am-leading-md: 24px;     /* corpo do site */
+  --am-text-lg: 18px;     --am-leading-lg: 28px;
+  --am-text-xl: 20px;     --am-leading-xl: 28px;
+  --am-text-2xl: 24px;    --am-leading-2xl: 32px;
+  --am-text-3xl: 30px;    --am-leading-3xl: 38px;
+  --am-text-4xl: 38px;    --am-leading-4xl: 44px;
+  --am-text-5xl: 48px;    --am-leading-5xl: 54px;
+  --am-text-6xl: 60px;    --am-leading-6xl: 64px;
+  --am-text-7xl: 76px;    --am-leading-7xl: 78px;
+
+  --am-weight-regular: 400;
+  --am-weight-medium: 500;
+  --am-weight-semibold: 600;
+
+  --am-tracking-tight: -0.011em;
+  --am-tracking-tighter: -0.022em;
+  --am-tracking-display: -0.032em;
+  --am-tracking-caps: 0.06em;
+
+  /* ------------------------------------------------------------ espaçamento (base 4px) */
+  --am-space-0: 0;
+  --am-space-0-5: 2px;
+  --am-space-1: 4px;
+  --am-space-1-5: 6px;
+  --am-space-2: 8px;
+  --am-space-2-5: 10px;
+  --am-space-3: 12px;
+  --am-space-4: 16px;
+  --am-space-5: 20px;
+  --am-space-6: 24px;
+  --am-space-8: 32px;
+  --am-space-10: 40px;
+  --am-space-12: 48px;
+  --am-space-16: 64px;
+  --am-space-20: 80px;
+  --am-space-24: 96px;
+  --am-space-32: 128px;
+
+  /* ------------------------------------------------------------ bordas */
+  --am-radius-xs: 4px;
+  --am-radius-sm: 6px;
+  --am-radius-md: 8px;
+  --am-radius-lg: 12px;
+  --am-radius-xl: 16px;
+  --am-radius-2xl: 24px;
+  --am-radius-full: 9999px;
+  --am-border-width: 1px;
+
+  /* ------------------------------------------------------------ controles */
+  --am-control-sm: 32px;
+  --am-control-md: 36px;
+  --am-control-lg: 44px;   /* alvo de toque mínimo no mobile e no site */
+
+  /* ------------------------------------------------------------ movimento */
+  --am-duration-fast: 120ms;
+  --am-duration-base: 200ms;
+  --am-duration-slow: 320ms;
+  --am-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --am-ease-emphasized: cubic-bezier(0.3, 0, 0, 1);
+
+  /* ------------------------------------------------------------ camadas */
+  --am-z-dropdown: 20;
+  --am-z-sticky: 30;
+  --am-z-overlay: 40;
+  --am-z-modal: 50;
+  --am-z-toast: 60;
+
+  /* ------------------------------------------------------------ layout */
+  --am-sidebar-width: 248px;
+  --am-container: 1200px;
+  --am-container-narrow: 720px;
+  --am-measure: 68ch;
+
+  /* ============================================================ semânticos: tema claro (padrão) */
+  color-scheme: light;
+
+  --am-bg: var(--am-color-neutral-50);              /* fundo do painel */
+  --am-bg-marketing: var(--am-color-neutral-0);     /* fundo do site */
+  --am-surface: var(--am-color-neutral-0);
+  --am-surface-subtle: var(--am-color-neutral-25);
+  --am-surface-sunken: var(--am-color-neutral-100);
+  --am-surface-hover: var(--am-color-neutral-100);
+  --am-surface-selected: var(--am-color-neutral-150);
+  --am-surface-inverse: var(--am-color-neutral-900);
+
+  --am-border: var(--am-color-neutral-200);
+  --am-border-subtle: var(--am-color-neutral-150);
+  --am-border-strong: var(--am-color-neutral-300);
+  --am-border-control: #8f8f89;                     /* contorno de campos: 3:1 (WCAG 1.4.11) */
+
+  --am-text: var(--am-color-neutral-900);
+  --am-text-secondary: var(--am-color-neutral-600);
+  --am-text-tertiary: #6e6e68;
+  --am-text-disabled: var(--am-color-neutral-400);
+  --am-text-inverse: var(--am-color-neutral-0);
+
+  /* Ação principal: tinta. A marca não pinta todos os botões. */
+  --am-primary: var(--am-color-neutral-900);
+  --am-primary-hover: var(--am-color-neutral-800);
+  --am-primary-active: var(--am-color-neutral-950);
+  --am-on-primary: var(--am-color-neutral-0);
+
+  --am-brand: var(--am-color-ember-600);
+  --am-brand-hover: var(--am-color-ember-700);
+  --am-on-brand: var(--am-color-neutral-0);
+  --am-brand-text: var(--am-color-ember-700);
+  --am-brand-soft: var(--am-color-ember-50);
+  --am-brand-border: var(--am-color-ember-200);
+
+  --am-focus-ring: var(--am-color-ember-500);
+  --am-overlay: rgb(17 17 16 / 0.44);
+
+  --am-success-text: var(--am-color-green-700);
+  --am-success-bg: var(--am-color-green-50);
+  --am-success-border: var(--am-color-green-200);
+  --am-success-solid: #1f7a4e;
+  --am-warning-text: var(--am-color-amber-700);
+  --am-warning-bg: var(--am-color-amber-50);
+  --am-warning-border: var(--am-color-amber-200);
+  --am-warning-solid: #b26b0c;
+  --am-danger-text: var(--am-color-red-700);
+  --am-danger-bg: var(--am-color-red-50);
+  --am-danger-border: var(--am-color-red-200);
+  --am-danger-solid: var(--am-color-red-600);
+  --am-danger-hover: var(--am-color-red-700);
+  --am-info-text: var(--am-color-blue-700);
+  --am-info-bg: var(--am-color-blue-50);
+  --am-info-border: var(--am-color-blue-200);
+  --am-info-solid: #2f5fcc;
+
+  --am-shadow-xs: 0 1px 2px rgb(26 26 24 / 0.05);
+  --am-shadow-sm: 0 1px 2px rgb(26 26 24 / 0.05), 0 1px 3px rgb(26 26 24 / 0.04);
+  --am-shadow-md: 0 4px 12px -2px rgb(26 26 24 / 0.07), 0 2px 4px -2px rgb(26 26 24 / 0.04);
+  --am-shadow-lg: 0 14px 32px -8px rgb(26 26 24 / 0.12), 0 4px 8px -4px rgb(26 26 24 / 0.05);
+  --am-shadow-overlay: 0 24px 64px -12px rgb(26 26 24 / 0.24), 0 0 0 1px rgb(26 26 24 / 0.04);
+}
+
+/* ============================================================ semânticos: tema escuro */
+.am-theme[data-am-theme="dark"] {
+  color-scheme: dark;
+
+  --am-bg: var(--am-color-neutral-950);
+  --am-bg-marketing: var(--am-color-neutral-950);
+  --am-surface: #181817;
+  --am-surface-subtle: #1c1c1a;
+  --am-surface-sunken: #0c0c0b;
+  --am-surface-hover: #232321;
+  --am-surface-selected: #2a2a27;
+  --am-surface-inverse: var(--am-color-neutral-50);
+
+  --am-border: #2b2b28;
+  --am-border-subtle: #232321;
+  --am-border-strong: #3b3b37;
+  --am-border-control: #6a6a64;
+
+  --am-text: #f2f2ef;
+  --am-text-secondary: #b3b3ac;
+  --am-text-tertiary: #929289;
+  --am-text-disabled: #5f5f59;
+  --am-text-inverse: var(--am-color-neutral-950);
+
+  --am-primary: #f2f2ef;
+  --am-primary-hover: #ffffff;
+  --am-primary-active: #e0e0db;
+  --am-on-primary: var(--am-color-neutral-950);
+
+  --am-brand: var(--am-color-ember-400);
+  --am-brand-hover: var(--am-color-ember-300);
+  --am-on-brand: var(--am-color-neutral-950);
+  --am-brand-text: var(--am-color-ember-300);
+  --am-brand-soft: rgb(242 122 71 / 0.12);
+  --am-brand-border: rgb(242 122 71 / 0.32);
+
+  --am-focus-ring: var(--am-color-ember-400);
+  --am-overlay: rgb(0 0 0 / 0.6);
+
+  --am-success-text: #7fd3a3;
+  --am-success-bg: rgb(95 191 138 / 0.12);
+  --am-success-border: rgb(95 191 138 / 0.28);
+  --am-success-solid: var(--am-color-green-400);
+  --am-warning-text: #f0c272;
+  --am-warning-bg: rgb(229 169 63 / 0.12);
+  --am-warning-border: rgb(229 169 63 / 0.28);
+  --am-warning-solid: var(--am-color-amber-400);
+  --am-danger-text: #f6a097;
+  --am-danger-bg: rgb(240 122 110 / 0.12);
+  --am-danger-border: rgb(240 122 110 / 0.3);
+  --am-danger-solid: var(--am-color-red-400);
+  --am-danger-hover: #f49a90;
+  --am-info-text: #a3bdf3;
+  --am-info-bg: rgb(125 161 238 / 0.12);
+  --am-info-border: rgb(125 161 238 / 0.3);
+  --am-info-solid: var(--am-color-blue-400);
+
+  --am-shadow-xs: 0 1px 2px rgb(0 0 0 / 0.4);
+  --am-shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4), 0 0 0 1px rgb(255 255 255 / 0.02);
+  --am-shadow-md: 0 6px 16px -4px rgb(0 0 0 / 0.5), 0 0 0 1px rgb(255 255 255 / 0.03);
+  --am-shadow-lg: 0 16px 36px -8px rgb(0 0 0 / 0.6), 0 0 0 1px rgb(255 255 255 / 0.04);
+  --am-shadow-overlay: 0 28px 72px -12px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(255 255 255 / 0.06);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .am-theme {
+    --am-duration-fast: 0ms;
+    --am-duration-base: 0ms;
+    --am-duration-slow: 0ms;
+  }
+}
