@@ -21,16 +21,18 @@ Restrições: não recriar o projeto; reaproveitar Capability Registry, Action G
 
 Sem funcionalidade nova. Saída: base confiável para construir.
 
-- [ ] `git init`, primeiro commit do estado atual, CI (typecheck, lint, test, build, `npm audit --audit-level=high`).
-- [ ] Atualizar `next` (≥ 16.5.2) e `zod` (≥ 4.6.6); revisar overrides de `package.json`.
-- [ ] SEC-01: painel da lista de espera restrito a administradores da plataforma.
-- [ ] SEC-02/05/06/07: endurecer RLS (`organization_members`, `integrations`, `subscriptions`, `approvals`, `activities`).
-- [ ] SEC-03: policy engine com `amountPath`, valor inválido ⇒ aprovação, `observe_only` ⇒ bloqueio. Testes de regressão.
-- [ ] SEC-04: mocks só com `INTEGRATION_MODE=mock` explícito e fora de produção; nunca sobrescrever conexão com credencial.
-- [ ] INT-02/03: parser monetário único e vencimento ausente ⇒ revisão. Testes com os casos confirmados na auditoria.
-- [ ] RUN-01/02/03: retomada por tipo de aprovação; recusa e ajuste encerram/reabrem o job; lease respeita `max_attempts`.
-- [ ] Supabase local (`supabase init`), testes de RLS com duas organizações, seed separado (catálogo × demo).
-- [ ] Remover código morto (TD-20) e o teste tautológico (TD-23); aplicar formatter.
+> **Status (2026-12-16): concluída localmente, com validação pendente em staging.** Evidências e pendências em [PHASE_0_REPORT.md](PHASE_0_REPORT.md). Legenda: [x] feito e testado · [~] parcial · [ ] não feito.
+
+- [~] Git reconciliado com `origin/main` na branch `crew-v2/foundation` (sem histórico paralelo); workflow de CI criado com typecheck, lint, test, test:db, build e `npm audit --audit-level=high`. **O CI ainda não rodou no GitHub (branch não enviada).**
+- [x] `next` 16.5.2, `zod` 4.6.7, Tailwind 4.3.5; overrides vulneráveis removidos; `npm audit` com 0 vulnerabilidades.
+- [x] SEC-01: painel da lista de espera restrito a administradores da plataforma (`CREWOS_PLATFORM_ADMIN_EMAILS`).
+- [x] SEC-02/05/06/07: RLS endurecida (`organization_members`, `integrations`, `subscriptions`, `approvals`, `activities`), validada em Postgres/PGlite. **Ainda não aplicada em Supabase.**
+- [x] SEC-03: policy engine com `amountPath`; valor inválido ⇒ aprovação; `observe_only` ⇒ bloqueio. Testes de regressão.
+- [x] SEC-04: mocks só com `INTEGRATION_MODE=mock` explícito e fora de produção; nunca sobrescrevem conexão real.
+- [x] INT-02/03: parser monetário único; valor ou vencimento inválido ⇒ revisão. **Pendente:** auditar dados já importados com o bug.
+- [x] RUN-01/02/03 (+ RUN-05): retomada por tipo de aprovação; recusa e ajuste encerram ou reabrem o job; lease respeita `max_attempts`; nada é concluído sem evidência.
+- [~] Testes de RLS com duas organizações **executados em PGlite** (Postgres real com shim do Supabase); seed separado (catálogo × demo). **Supabase local não configurado: Docker e CLI indisponíveis.**
+- [~] Teste tautológico (TD-23) substituído por testes do worker real. **Pendente:** remover código morto (TD-20) e aplicar formatter.
 
 **Critério de saída:** CI verde; nenhum achado A/C aberto; testes de RLS provando isolamento entre tenants.
 
