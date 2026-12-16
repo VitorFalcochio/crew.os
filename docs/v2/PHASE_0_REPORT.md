@@ -112,18 +112,18 @@ O shim do Supabase em [tests/db/pglite-supabase.ts](../../tests/db/pglite-supaba
 
 ### 5.1 Comandos: local e CI do GitHub
 
-| Comando | Local (Windows, Node 26) | CI ([run push](https://github.com/VitorFalcochio/crew.os/actions/runs/49874831504) · [run PR](https://github.com/VitorFalcochio/crew.os/actions/runs/49874964784), Ubuntu, Node 22) |
+| Comando | Local (Windows, Node 26) | CI no commit `3c1d9c3` ([run push](https://github.com/VitorFalcochio/crew.os/actions/runs/49880661791) · [run PR](https://github.com/VitorFalcochio/crew.os/actions/runs/49880676382), Ubuntu, Node 22) |
 |---|---|---|
 | `npm audit --audit-level=high` | ✅ 0 vulnerabilidades | ✅ 0 vulnerabilidades |
 | `npm run typecheck` | ✅ 0 erros | ✅ |
 | `npm run lint` | ✅ 0 problemas | ✅ |
 | `npm test` | ✅ 86/86 | ✅ 86/86 (contagem conferida no log) |
-| `npm run test:db` | ✅ 17/17 | ✅ 15/15 (as duas execuções rodaram antes dos testes de rollback e auditoria) |
+| `npm run test:db` | ✅ 17/17 | ✅ 17/17 (contagem conferida no log) |
 | `npm run build` | ✅ | ✅ |
 
 Antes da Fase 0: 60/60 testes, 2 deles tautológicos; `npm audit` com 1 crítica, 6 altas e 1 moderada.
 
-Os commits posteriores às execuções acima (teste da lista de espera, rollback, auditoria e documentos) disparam uma nova execução do CI no PR; o resultado dela deve ser conferido no próprio PR.
+O primeiro push (`d83cdfa`) também passou no CI ([push](https://github.com/VitorFalcochio/crew.os/actions/runs/49874831504) · [PR](https://github.com/VitorFalcochio/crew.os/actions/runs/49874964784)), com 86/86 e 15/15. Este commit, que só altera documentação, dispara uma nova execução; o resultado dela aparece no PR.
 
 ### 5.2 Smoke test visual (Playwright)
 
@@ -186,7 +186,7 @@ Critério de saída do roadmap: *"CI verde; nenhum achado A/C aberto; testes de 
 
 | Critério | Situação |
 |---|---|
-| CI verde | ✅ Verde no GitHub (push e PR), com 86/86 e 15/15 conferidos no log |
+| CI verde | ✅ Verde no GitHub (push e PR) no commit `3c1d9c3`, com 86/86 e 17/17 conferidos no log |
 | Nenhum achado A/C aberto | 🟡 Os achados A de segurança e de runtime programados para a Fase 0 (SEC-01/02/03/04, INT-02, RUN-01/02) estão fechados. Continuam abertos INT-01, INT-05 e PRD-01, que o roadmap atribui à Fase 1 |
 | Testes de RLS provando isolamento | 🟡 Verdes em Postgres real (PGlite), localmente e no CI; pendente repetir via PostgREST em staging |
 
