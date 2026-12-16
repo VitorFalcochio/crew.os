@@ -8,6 +8,8 @@ import type { IntegrationStore } from "./store";
 import type { ActionApproval, ExecuteActionInput, ExecuteActionResult, IntegrationAction } from "./types";
 import { assertNoSecurityOverrides, sanitize } from "../security/sanitize";
 
+const isSimulated = (data: unknown) => Boolean(data && typeof data === "object" && (data as Record<string, unknown>).simulated === true);
+
 export class ActionGateway {
   constructor(private readonly store: IntegrationStore, private readonly providers: ProviderRegistry, private readonly capabilities: CapabilityRegistry = capabilityRegistry, private readonly now = () => new Date(), private readonly id = () => randomUUID(), private readonly limiter = new IntegrationRateLimiter()) {}
 
@@ -24,7 +26,8 @@ export class ActionGateway {
       return this.failure(input.capability, new IntegrationError("DUPLICATE_ACTION", `Ação já registrada com status ${reserved.action.status}`, false, 409), reserved.action);
     }
     const policies = await this.store.listAutonomyPolicies(input.organizationId, input.employeeId, input.capability);
-    const decision = decideAutonomy({ capability: input.capability, payload: input.input, policies, critical: definition.critical });
+    const decision = decideAutonomy({ capability: input.capability, payload: input.input, policies, critical: definition.critical, amountPath: definition.amountPath });
+    if (decision.blocked) return this.block(action, decision.reason);
     if (decision.requiresApproval) return this.requestApproval(action, decision.reason);
     return this.run(action, resolved.adapter);
   }
@@ -50,6 +53,13 @@ export class ActionGateway {
     return { success: false, actionId: action.id, provider: action.provider, capability: action.capability, requiresApproval: true, approvalId: approval.id, error: { code: "APPROVAL_REQUIRED", message: reason, retryable: false } };
   }
 
+  private async block(action: IntegrationAction, reason: string): Promise<ExecuteActionResult> {
+    const error = new IntegrationError("POLICY_BLOCKED", reason, false, 403);
+    await this.store.updateAction(action.organizationId, action.id, { status: "rejected", error: { code: error.code, message: error.message, retryable: false }, completedAt: this.now().toISOString() });
+    await this.store.recordAudit({ organizationId: action.organizationId, employeeId: action.employeeId, taskId: action.taskId, actionId: action.id, capability: action.capability, provider: action.provider, status: "failed", input: sanitize(action.input), error: { code: error.code, message: error.message }, durationMs: 0, source: "action_gateway" });
+    return this.failure(action.capability, error, action);
+  }
+
   private async run(action: IntegrationAction, adapter: ReturnType<ProviderRegistry["get"]>): Promise<ExecuteActionResult> {
     const started = Date.now(); await this.store.updateAction(action.organizationId, action.id, { status: "executing" });
     try {
@@ -58,7 +68,7 @@ export class ActionGateway {
       this.limiter.consume(`${action.organizationId}:${action.provider}:${action.connectionId}`);
       const result = await withRetry(() => adapter.executeAction({ capability: action.capability, input: action.input, idempotencyKey: action.idempotencyKey, connection }));
       await this.store.updateAction(action.organizationId, action.id, { status: "succeeded", output: sanitize(result.data), externalId: result.externalId, completedAt: this.now().toISOString() });
-      await Promise.all([this.store.recordAudit({ organizationId: action.organizationId, employeeId: action.employeeId, taskId: action.taskId, actionId: action.id, capability: action.capability, provider: action.provider, status: "succeeded", input: sanitize(action.input), output: sanitize(result.data), durationMs: Date.now() - started, source: "action_gateway" }), this.store.recordActivity({ organizationId: action.organizationId, employeeId: action.employeeId, taskId: action.taskId, title: "Ação externa concluída", description: `${action.capability} executada via ${action.provider}`, metadata: { actionId: action.id, externalId: result.externalId } })]);
+      await Promise.all([this.store.recordAudit({ organizationId: action.organizationId, employeeId: action.employeeId, taskId: action.taskId, actionId: action.id, capability: action.capability, provider: action.provider, status: "succeeded", input: sanitize(action.input), output: sanitize(result.data), durationMs: Date.now() - started, source: "action_gateway" }), this.store.recordActivity({ organizationId: action.organizationId, employeeId: action.employeeId, taskId: action.taskId, title: isSimulated(result.data) ? "Ação simulada (nenhum sistema externo foi alterado)" : "Ação externa concluída", description: `${action.capability} ${isSimulated(result.data) ? "simulada" : "executada"} via ${action.provider}`, metadata: { actionId: action.id, externalId: result.externalId, simulated: isSimulated(result.data) } })]);
       return { success: true, actionId: action.id, provider: action.provider, capability: action.capability, externalId: result.externalId, requiresApproval: false, data: sanitize(result.data) };
     } catch (caught) {
       const error = toIntegrationError(caught); await this.store.updateAction(action.organizationId, action.id, { status: "failed", error: { code: error.code, message: error.message, retryable: error.retryable }, completedAt: this.now().toISOString() });

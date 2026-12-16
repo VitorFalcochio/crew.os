@@ -6,12 +6,13 @@ import { SupabaseIntegrationStore } from "@/integrations/persistence/supabase-st
 import { createIntegrationRuntime } from "@/integrations/runtime";
 import { processAnaFinancialInbox } from "@/integrations/flows/ana-financial-inbox";
 import { sanitize } from "@/integrations/security/sanitize";
+import { isMockIntegrationEnabled } from "@/integrations/providers/mock-mode";
 
 const schema = z.object({ employeeId: z.uuid(), messageId: z.string().min(4).max(180), from: z.email(), subject: z.string().min(1).max(300), attachment: z.object({ id: z.string().min(1).max(180), fileName: z.string().min(1).max(255), mimeType: z.literal("application/pdf"), size: z.number().int().positive().max(10_000_000), extractedText: z.string().min(20).max(100_000) }) });
 
 export async function POST(request: Request) {
   try {
-    if ((process.env.INTEGRATION_MODE ?? "mock") !== "mock") return Response.json({ error: "Simulação desabilitada fora do modo mock" }, { status: 403 });
+    if (!isMockIntegrationEnabled()) return Response.json({ error: "Simulação desabilitada fora do modo mock" }, { status: 403 });
     const { organizationId, user } = await requireOrganization(); const input = schema.parse(await request.json()); const admin = createAdminClient();
     const { data: employee } = await admin.from("digital_employees").select("id,name").eq("organization_id", organizationId).eq("id", input.employeeId).maybeSingle(); if (!employee) return Response.json({ error: "Funcionário inválido" }, { status: 403 });
     const payload = sanitize({ messageId: input.messageId, from: input.from, subject: input.subject, hasPdf: true, attachments: [{ id: input.attachment.id, name: input.attachment.fileName, mimeType: input.attachment.mimeType, size: input.attachment.size }], untrustedExternalContent: true });

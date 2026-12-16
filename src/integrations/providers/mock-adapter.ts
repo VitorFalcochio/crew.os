@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Capability, CrewIntegrationAdapter, JsonObject, ProviderActionRequest } from "../core/types";
 import { IntegrationError } from "../core/errors";
+import { isMockIntegrationEnabled } from "./mock-mode";
 
 export class MockProviderAdapter implements CrewIntegrationAdapter {
   readonly capabilities: ReadonlySet<Capability>;
@@ -8,10 +9,10 @@ export class MockProviderAdapter implements CrewIntegrationAdapter {
   constructor(readonly key: string, readonly name: string, capabilities: Capability[], private readonly handler?: (request: ProviderActionRequest) => Promise<JsonObject> | JsonObject) { this.capabilities = new Set(capabilities); }
   async testConnection() { return { ok: true, message: "Provider mock saudável" }; }
   async executeAction(request: ProviderActionRequest) {
-    if ((process.env.INTEGRATION_MODE ?? "mock") !== "mock") throw new IntegrationError("PROVIDER_UNAVAILABLE", `${this.name} possui somente adapter mock; configure o adapter oficial`, false, 503);
+    if (!isMockIntegrationEnabled()) throw new IntegrationError("PROVIDER_UNAVAILABLE", `${this.name} possui somente adapter simulado (INTEGRATION_MODE=mock fora de produção); nenhuma ação externa foi executada`, false, 503);
     if (!this.capabilities.has(request.capability)) throw new IntegrationError("CAPABILITY_NOT_SUPPORTED", `${this.name} não suporta ${request.capability}`, false, 422);
     this.calls.push(request);
-    const data = this.handler ? await this.handler(request) : { simulated: true, capability: request.capability, input: request.input };
+    const data = { ...(this.handler ? await this.handler(request) : { capability: request.capability, input: request.input }), simulated: true };
     return { externalId: `mock-${randomUUID()}`, data };
   }
 }

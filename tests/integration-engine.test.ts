@@ -19,6 +19,9 @@ import { ContaAzulClient } from "../src/integrations/providers/conta-azul/client
 import { normalizeContaAzulBalance, normalizeContaAzulContact, normalizeContaAzulFinancialEvent } from "../src/integrations/providers/conta-azul/normalizers";
 import { assertAllowedCollectionRecipient, buildCollectionEmailDraft, collectionIdempotencyKey, encodeCollectionMime, validateCollectionDraft } from "../src/features/finance/collection-email";
 
+// Adapters simulados só rodam com opt-in explícito (SEC-04).
+process.env.INTEGRATION_MODE = "mock";
+
 const connection = (organizationId: string, provider = "omie", priority = 10): IntegrationConnection => ({ id: `${organizationId}-${provider}`, organizationId, provider, status: "connected", scopes: [], capabilities: ["finance.accountsPayable.create"], priority, createdAt: "2026-08-10", updatedAt: "2026-08-10", metadata: {}, health: { status: "healthy" } });
 
 function setup(amountLimit = 1000) {
@@ -140,13 +143,17 @@ test("Conta Azul pagina clientes nos dois formatos de resposta oficiais", async 
 test("normalização do Conta Azul prioriza cobrança, classifica vencidos e preserva saldos", () => {
   const contact = normalizeContaAzulContact({ id: "p-1", nome: "Cliente Alpha", email: "geral@example.com", contato_cobranca_faturamento: { emails: ["Cobranca@Example.com"] } }, "customer");
   assert.equal(contact?.email, "cobranca@example.com");
-  const receivable = normalizeContaAzulFinancialEvent({ id: "r-1", data_vencimento: "2026-08-01", valor: 1250.5, status: "EM_ABERTO", cliente: { nome: "Cliente Alpha", email: "financeiro@example.com" } }, "receivable", "2026-08-11");
+  const receivableResult = normalizeContaAzulFinancialEvent({ id: "r-1", data_vencimento: "2026-08-01", valor: 1250.5, status: "EM_ABERTO", cliente: { nome: "Cliente Alpha", email: "financeiro@example.com" } }, "receivable", "2026-08-11");
+  assert.equal(receivableResult.kind, "ok");
+  const receivable = receivableResult.kind === "ok" ? receivableResult.row : undefined;
   assert.equal(receivable?.status, "overdue");
   assert.equal(receivable?.metadata.customerEmail, "financeiro@example.com");
   assert.equal(receivable?.direction, "receivable");
-  const payable = normalizeContaAzulFinancialEvent({ id: "p-2", data_vencimento: "2026-08-20", valor_liquido: 400, status: "PAGO", fornecedor: { nome: "Fornecedor Beta" } }, "payable", "2026-08-11");
+  const payableResult = normalizeContaAzulFinancialEvent({ id: "p-2", data_vencimento: "2026-08-20", valor_liquido: 400, status: "PAGO", fornecedor: { nome: "Fornecedor Beta" } }, "payable", "2026-08-11");
+  const payable = payableResult.kind === "ok" ? payableResult.row : undefined;
   assert.equal(payable?.status, "paid");
-  const balance = normalizeContaAzulBalance({ id: "bank-1", nome: "Conta principal", tipo: "CORRENTE" }, { saldo_atual: 8450.33 }, "2026-08-11T12:00:00.000Z");
+  const balanceResult = normalizeContaAzulBalance({ id: "bank-1", nome: "Conta principal", tipo: "CORRENTE" }, { saldo_atual: 8450.33 }, "2026-08-11T12:00:00.000Z");
+  const balance = balanceResult.kind === "ok" ? balanceResult.row : undefined;
   assert.equal(balance?.balance, 8450.33);
   assert.equal(balance?.account_name, "Conta principal");
 });

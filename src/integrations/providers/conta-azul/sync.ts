@@ -80,10 +80,14 @@ export async function synchronizeContaAzul(input: { organizationId: string; init
       }
     }
     const contacts = [...contactMap.values()].map((row) => ({ ...row, organization_id: input.organizationId, provider: "conta-azul", synced_at: startedAt }));
-    const obligations = [
-      ...receivablesRaw.map((item) => normalizeContaAzulFinancialEvent(item, "receivable")),
-      ...payablesRaw.map((item) => normalizeContaAzulFinancialEvent(item, "payable")),
-    ].filter((row): row is NonNullable<typeof row> => Boolean(row)).map((row) => {
+    const reviewItems: Array<{ resource: string; externalId: string; reasons: string[] }> = [];
+    const eventResults = [
+      ...receivablesRaw.map((item) => ({ resource: "receivables", result: normalizeContaAzulFinancialEvent(item, "receivable") })),
+      ...payablesRaw.map((item) => ({ resource: "payables", result: normalizeContaAzulFinancialEvent(item, "payable") })),
+    ];
+    // INT-02/03: títulos com valor ou vencimento inválidos NÃO são importados com dados inventados; vão para revisão.
+    for (const { resource, result } of eventResults) if (result.kind === "review") reviewItems.push({ resource, externalId: result.externalId, reasons: [...result.reasons] });
+    const obligations = eventResults.flatMap(({ result }) => result.kind === "ok" ? [result.row] : []).map((row) => {
       const contactId = typeof row.metadata.contactExternalId === "string" ? row.metadata.contactExternalId : "";
       const contact = contactId ? contactMap.get(contactId) : undefined;
       return {
@@ -98,19 +102,23 @@ export async function synchronizeContaAzul(input: { organizationId: string; init
       const accountId = String(account.id ?? account.uuid ?? account.id_conta_financeira ?? "");
       if (!accountId) return null;
       return normalizeContaAzulBalance(account, await client.getCurrentBalance(accountId), startedAt);
-    })).filter((row): row is NonNullable<typeof row> => Boolean(row)).map((row) => ({ ...row, organization_id: input.organizationId, provider: "conta-azul" }));
+    })).flatMap((result) => {
+      if (!result) return [];
+      if (result.kind === "review") reviewItems.push({ resource: "balances", externalId: result.externalId, reasons: [...result.reasons] });
+      return result.kind === "ok" ? [result.row] : [];
+    }).map((row) => ({ ...row, organization_id: input.organizationId, provider: "conta-azul" }));
 
     await upsertChunks("financial_contacts", contacts, "organization_id,provider,external_id");
     await upsertChunks("financial_accounts", obligations, "organization_id,source,external_id");
     await upsertChunks("financial_balances", balances, "organization_id,provider,external_account_id");
 
-    const counts: SyncCounts = { customers: customersRaw.length, suppliers: suppliersRaw.length, receivables: receivablesRaw.length, payables: payablesRaw.length, balances: balances.length };
+    const counts: SyncCounts & { review: number; reviewItems: typeof reviewItems } = { customers: customersRaw.length, suppliers: suppliersRaw.length, receivables: receivablesRaw.length, payables: payablesRaw.length, balances: balances.length, review: reviewItems.length, reviewItems: reviewItems.slice(0, 200) };
     const completedAt = new Date().toISOString();
     await setSyncStates({ organizationId: input.organizationId, connectionId, status: "idle", at: completedAt });
     const { error: completeError } = await admin.from("integration_sync_runs").update({ status: "succeeded", counts, completed_at: completedAt }).eq("id", run.id);
     if (completeError) throw completeError;
     await admin.from("integrations").update({ last_sync_at: completedAt, updated_at: completedAt, health: { status: "healthy", lastCheckedAt: completedAt, message: "Dados financeiros sincronizados", counts } }).eq("organization_id", input.organizationId).eq("id", connectionId);
-    await admin.from("activities").insert({ organization_id: input.organizationId, activity_type: "tool.sync", title: "Conta Azul sincronizado", description: `${counts.receivables} conta(s) a receber, ${counts.payables} conta(s) a pagar e ${counts.balances} saldo(s) atualizados.`, metadata: { provider: "conta-azul", runId: run.id, counts } });
+    await admin.from("activities").insert({ organization_id: input.organizationId, activity_type: "tool.sync", title: "Conta Azul sincronizado", description: `${counts.receivables} conta(s) a receber, ${counts.payables} conta(s) a pagar e ${counts.balances} saldo(s) lidos.${counts.review ? ` ${counts.review} registro(s) com valor, saldo ou vencimento inválido NÃO foram importados e precisam de revisão.` : ""}`, metadata: { provider: "conta-azul", runId: run.id, counts } });
     await admin.from("audit_logs").insert({ organization_id: input.organizationId, actor_id: input.initiatedBy ?? null, action: "integration.sync", entity_type: "integration_sync_run", entity_id: run.id, after_data: { provider: "conta-azul", counts } });
     return { runId: run.id, counts, completedAt };
   } catch (error) {

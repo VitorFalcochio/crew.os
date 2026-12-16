@@ -32,7 +32,7 @@ Rotas de apresentação:
    - `supabase/migrations/202608060002_multi_user_backend.sql`.
    - `supabase/migrations/202608060003_continuous_operations.sql`.
    - `supabase/migrations/202608060004_crew_intelligence.sql`.
-4. Execute `supabase/seed.sql` para publicar os cinco modelos de funcionários e as ferramentas iniciais. As linhas finais do seed criam a Construtora Alpha apenas para demonstração; em produção, podem ser omitidas.
+4. Execute `supabase/seed.sql` para publicar o catálogo (cinco modelos de funcionários e ferramentas iniciais). Ele é idempotente e não cria nenhuma empresa. O tenant fictício "Construtora Alpha" fica separado em `supabase/seed/demo.sql` e só deve ser aplicado explicitamente em ambientes de demonstração, nunca em produção.
 5. Em Authentication → URL Configuration, adicione `http://localhost:3000/auth/callback` e a URL equivalente de produção aos redirects permitidos.
 
 Com as variáveis configuradas, o modo multiusuário é ativado automaticamente. Sem elas, a aplicação mantém o modo demo local para apresentações.

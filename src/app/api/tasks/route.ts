@@ -26,7 +26,7 @@ export async function POST(request: Request) {
     if (!employee) return Response.json({ error: "Funcionário não pertence à sua empresa" }, { status: 403 });
     const { data, error } = await supabase.from("tasks").insert({ organization_id: organizationId, employee_id: input.employeeId, title: input.title, description: input.description, priority: input.priority, due_at: input.dueAt ?? null, requires_approval: input.requiresApproval, created_by: user.id, status: "recebida", input_data: {} }).select().single();
     if (error) throw error;
-    await supabase.from("activities").insert({ organization_id: organizationId, employee_id: input.employeeId, task_id: data.id, activity_type: "task_created", title: "Nova delegação recebida", description: input.title, metadata: { priority: input.priority } });
+    // A atividade "Nova delegação recebida" é registrada pelo trigger record_task_created (SEC-07).
     return Response.json({ data }, { status: 201 });
   } catch (error) { return apiError(error); }
 }

@@ -6,18 +6,23 @@ import { JobQueue, type JobRecord } from "@/services/job-queue";
 import { createOpenAIProvider, modelForRoute, selectModelRoute, type ModelRoute } from "@/agents/providers/model-router";
 import { buildBrainPrompt } from "@/agents/brains/brain";
 import { resolveEmployeeBrain } from "@/agents/brains/registry";
+import { createIntegrationRuntime } from "@/integrations/runtime";
+import { SupabaseIntegrationStore } from "@/integrations/persistence/supabase-store";
+import { approvalExecutorFor, NO_EXECUTOR_TASK_STATUS } from "./approval-dispatch";
 
 const planSchema = z.object({ summary: z.string(), steps: z.array(z.object({ title: z.string(), requiresApproval: z.boolean() })).min(1).max(8) });
 type TaskRow = { id: string; organization_id: string; employee_id: string; title: string; description: string; priority: string; status: string; requires_approval: boolean };
 type EmployeeRow = { id: string; name: string; role_name: string; department: string; status: string; configuration: Record<string, unknown> };
 
 export class ContinuousWorker {
-  private readonly db = createAdminClient();
-  constructor(private readonly queue = new JobQueue()) {}
+  private readonly db: ReturnType<typeof createAdminClient>;
+  // Dependências injetáveis para testes; em produção usam o cliente service role.
+  constructor(private readonly queue: Pick<JobQueue, "succeed" | "waitForApproval" | "fail"> = new JobQueue(), db?: ReturnType<typeof createAdminClient>) { this.db = db ?? createAdminClient(); }
 
   async process(job: JobRecord) {
     try {
       if (job.job_type === "resume_after_approval") await this.resumeAfterApproval(job);
+      else if (job.job_type === "execute_integration_approval") await this.executeIntegrationApproval(job);
       else if (job.job_type === "execute_task") await this.executeTask(job);
       else throw new Error(`Tipo de job desconhecido: ${job.job_type}`);
       return { jobId: job.id, status: "processed" as const };
@@ -42,13 +47,14 @@ export class ContinuousWorker {
     await this.db.from("tasks").update({ status: "planejando", started_at: new Date().toISOString() }).eq("id", task.id);
     await this.db.from("digital_employees").update({ status: "trabalhando" }).eq("id", employee.id);
     await this.activity(task, employee, "task_started", `${employee.name} começou a trabalhar`, task.title);
-    const plan = await this.createPlan(job, task, employee);
+    const adjustmentNote = typeof job.payload.adjustment_note === "string" ? job.payload.adjustment_note : undefined;
+    const plan = await this.createPlan(job, task, employee, adjustmentNote);
     await this.savePlan(task, employee, plan.steps.map((step) => step.title));
     if (/financeiro/i.test(employee.role_name)) await this.executeFinancialTask(job, task, employee, plan.summary);
     else await this.executeGenericTask(job, task, employee, plan);
   }
 
-  private async createPlan(job: JobRecord, task: TaskRow, employee: EmployeeRow) {
+  private async createPlan(job: JobRecord, task: TaskRow, employee: EmployeeRow, adjustmentNote?: string) {
     const fallback = { summary: `Plano operacional de ${employee.name} para ${task.title}.`, steps: [{ title: "Analisar contexto e dados disponíveis", requiresApproval: false }, { title: "Preparar a entrega solicitada", requiresApproval: task.requires_approval }, { title: "Registrar resultado e indicadores", requiresApproval: false }] };
     if (!process.env.OPENAI_API_KEY) return fallback;
     const brain = resolveEmployeeBrain({ brainKey: employee.configuration.brainKey, role: employee.role_name, department: employee.department, name: employee.name });
@@ -57,7 +63,7 @@ export class ContinuousWorker {
     const started = Date.now();
     await this.db.from("provider_runs").insert({ id: runId, organization_id: task.organization_id, job_id: job.id, task_id: task.id, employee_id: employee.id, provider: "openai", model_route: route, status: "running" });
     try {
-      const result = await createOpenAIProvider(route).generateStructured({ schema: planSchema, schemaName: "employee_work_plan", system: this.employeePolicy(employee), prompt: `Crie um plano curto e executável para esta delegação. Título: ${task.title}\nDescrição: ${task.description}\nIndique aprovação somente para ações externas, financeiras, destrutivas ou irreversíveis.`, reasoningEffort: route === "complex" ? "medium" : "low", safetyIdentifier: this.safetyIdentifier(task.organization_id) });
+      const result = await createOpenAIProvider(route).generateStructured({ schema: planSchema, schemaName: "employee_work_plan", system: this.employeePolicy(employee), prompt: `Crie um plano curto e executável para esta delegação. Título: ${task.title}\nDescrição: ${task.description}${adjustmentNote ? `\nAjuste solicitado pelo gestor na aprovação anterior: ${adjustmentNote}` : ""}\nIndique aprovação somente para ações externas, financeiras, destrutivas ou irreversíveis.`, reasoningEffort: route === "complex" ? "medium" : "low", safetyIdentifier: this.safetyIdentifier(task.organization_id) });
       await this.db.from("provider_runs").update({ status: "succeeded", duration_ms: Date.now() - started, completed_at: new Date().toISOString() }).eq("id", runId);
       return result;
     } catch (error) {
@@ -82,7 +88,8 @@ export class ContinuousWorker {
     await this.updateStep(task.id, 1, "concluida", { accounts: accounts?.length ?? 0 });
     await this.activity(task, employee, "accounts_analyzed", "Contas analisadas", `${accounts?.length ?? 0} recebíveis foram verificados; ${overdue.length} estão em atraso.`);
     if (overdue.length > 0) {
-      const idempotencyKey = `${task.id}:send_collections`;
+      // Por job: um pedido de ajuste gera um novo job e, portanto, uma nova aprovação.
+      const idempotencyKey = `${task.id}:send_collections:${job.id}`;
       const { data: existing } = await this.db.from("approvals").select("id").eq("organization_id", task.organization_id).eq("idempotency_key", idempotencyKey).maybeSingle();
       if (!existing) {
         const { error: approvalError } = await this.db.from("approvals").insert({ organization_id: task.organization_id, task_id: task.id, employee_id: employee.id, action_type: "send_collection", title: `Enviar ${overdue.length} cobrança(s)`, description: "Cobranças preparadas para clientes com recebíveis vencidos.", impact: `Recuperação potencial de R$ ${overdueTotal.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}.`, risk_level: "medio", payload: { account_ids: overdue.map((account) => account.id), total: overdueTotal, customers: overdue.length }, status: "pendente", idempotency_key: idempotencyKey });
@@ -101,18 +108,46 @@ export class ContinuousWorker {
   private async resumeAfterApproval(job: JobRecord) {
     const { task, employee } = await this.loadTask(job);
     const approvalId = String(job.payload.approval_id ?? "");
-    const { data: approval, error } = await this.db.from("approvals").select("id,status,payload").eq("id", approvalId).eq("organization_id", task.organization_id).single();
+    const { data: approval, error } = await this.db.from("approvals").select("id,status,action_type,payload").eq("id", approvalId).eq("organization_id", task.organization_id).single();
     if (error || !approval || approval.status !== "aprovada") throw new NonRetryableError("Aprovação válida não encontrada");
-    const executionKey = `${approval.id}:send_collection`;
-    const { data: existing } = await this.db.from("tool_executions").select("id,status").eq("organization_id", task.organization_id).eq("idempotency_key", executionKey).maybeSingle();
-    if (!existing) await this.db.from("tool_executions").insert({ organization_id: task.organization_id, job_id: job.id, task_id: task.id, employee_id: employee.id, tool_key: "generate_collection", status: "succeeded", input_data: approval.payload, output_data: { simulated: true, sent: Number((approval.payload as Record<string, unknown>).customers ?? 0) }, completed_at: new Date().toISOString(), duration_ms: 1, idempotency_key: executionKey });
-    await this.updateStep(task.id, 2, "concluida", { approved: true });
-    await this.activity(task, employee, "collections_sent", "Cobranças enviadas", "A ação aprovada foi executada e registrada. O envio permanece simulado até uma integração de e-mail ser conectada.");
-    await this.completeTask(job, task, employee, { approval_id: approval.id, collections_sent: true, simulated: true });
+    const executor = approvalExecutorFor(String(approval.action_type ?? ""));
+    // RUN-01: retoma somente a ação aprovada. Sem executor real ⇒ nada é marcado como executado.
+    const executionKey = `${approval.id}:${approval.action_type}`;
+    const { data: existing } = await this.db.from("tool_executions").select("id").eq("organization_id", task.organization_id).eq("idempotency_key", executionKey).maybeSingle();
+    if (!existing) await this.db.from("tool_executions").insert({ organization_id: task.organization_id, job_id: job.id, task_id: task.id, employee_id: employee.id, tool_key: String(approval.action_type ?? "unknown"), status: "failed", input_data: approval.payload, output_data: null, error_data: { code: executor.code, message: executor.reason, executed: false }, completed_at: new Date().toISOString(), duration_ms: 0, idempotency_key: executionKey });
+    await this.updateStep(task.id, 2, NO_EXECUTOR_TASK_STATUS, { approved: true, executed: false, reason: executor.reason });
+    await this.parkTask(job, task, employee, executor.activityTitle, executor.reason, { approval_id: approval.id, action_type: approval.action_type, executed: false, reason: executor.reason });
+  }
+
+  private async executeIntegrationApproval(job: JobRecord) {
+    const { task, employee } = await this.loadTask(job);
+    const approvalId = String(job.payload.approval_id ?? "");
+    const runtime = createIntegrationRuntime(new SupabaseIntegrationStore(this.db));
+    const result = await runtime.gateway.executeApproved({ organizationId: task.organization_id, approvalId });
+    if (!result.success) {
+      const message = result.error?.message ?? "Falha ao executar a ação aprovada";
+      await this.db.from("tasks").update({ status: "falhou", output_data: { approval_id: approvalId, executed: false, error: result.error } }).eq("id", task.id);
+      await this.db.from("digital_employees").update({ status: "disponivel" }).eq("id", employee.id);
+      await this.activity(task, employee, "approved_action_failed", "Ação aprovada não executada", message);
+      await this.queue.succeed(job.id);
+      return;
+    }
+    const simulated = Boolean(result.data && typeof result.data === "object" && (result.data as Record<string, unknown>).simulated);
+    await this.completeTask(job, task, employee, { approval_id: approvalId, action_id: result.actionId, provider: result.provider, capability: result.capability, external_id: result.externalId, simulated });
   }
 
   private async executeGenericTask(job: JobRecord, task: TaskRow, employee: EmployeeRow, plan: z.infer<typeof planSchema>) {
-    await this.completeTask(job, task, employee, { summary: plan.summary, plan: plan.steps, note: "Fluxo-base concluído. Ferramentas específicas deste cargo serão conectadas em módulos próprios." });
+    // RUN-05: um plano não é uma entrega. Sem ferramenta executável, a tarefa não é concluída.
+    const reason = "Plano criado, mas este funcionário ainda não tem ferramentas executáveis conectadas. Nada foi executado.";
+    await this.parkTask(job, task, employee, "Plano criado — execução indisponível", reason, { summary: plan.summary, plan: plan.steps, executed: false, reason });
+  }
+
+  /** Encerra o job sem declarar conclusão: a tarefa fica visível como aguardando ferramenta. */
+  private async parkTask(job: JobRecord, task: TaskRow, employee: EmployeeRow, title: string, description: string, output: Record<string, unknown>) {
+    await this.db.from("tasks").update({ status: NO_EXECUTOR_TASK_STATUS, output_data: output }).eq("id", task.id);
+    await this.db.from("digital_employees").update({ status: "disponivel" }).eq("id", employee.id);
+    await this.activity(task, employee, "execution_unavailable", title, description);
+    await this.queue.succeed(job.id);
   }
   private async completeTask(job: JobRecord, task: TaskRow, employee: EmployeeRow, output: Record<string, unknown>) {
     await this.db.from("tasks").update({ status: "concluida", output_data: output, completed_at: new Date().toISOString() }).eq("id", task.id);
