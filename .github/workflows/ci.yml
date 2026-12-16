@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "crew-v2/**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Auditoria de dependências (falha em high/critical)
+        run: npm audit --audit-level=high
+      - run: npm run typecheck
+      - run: npm run lint
+      - name: Testes unitários
+        run: npm test
+      - name: Testes de banco (migrations + RLS em Postgres/PGlite)
+        run: npm run test:db
+      - run: npm run build
