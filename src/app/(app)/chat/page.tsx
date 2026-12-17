@@ -48,7 +48,7 @@ export default function NewConversationPage() {
       ) : (
         <section className="am-chat-new" aria-labelledby="am-chat-new-title">
           <div className="am-chat-new__inner">
-            {characterAsset(characterIdFor(target.name), "waving") ? <CharacterFigure name={target.name} pose="waving" height={150} /> : <AftermeMark size={30} />}
+            {characterAsset(characterIdFor(target.name), "waving") ? <CharacterFigure className="am-chat-new__figure" name={target.name} pose="waving" height={168} /> : <AftermeMark size={30} />}
             <h1 id="am-chat-new-title">O que precisa ser feito?</h1>
             <ChatComposer
               placeholder={intent === "delegate" ? `Descreva a tarefa para ${target.name}…` : `Pergunte algo para ${target.name}…`}

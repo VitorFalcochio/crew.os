@@ -32,7 +32,16 @@ export interface AftermeCharacter {
 }
 
 export const AFTERME_CHARACTERS: Record<string, AftermeCharacter> = {
-  ana: { name: "Ana", area: "Financeiro", assets: {} },
+  ana: {
+    name: "Ana",
+    area: "Financeiro",
+    assets: {
+      avatar: characterAssetPath("ana", "avatar"),
+      portrait: characterAssetPath("ana", "portrait"),
+      fullBody: characterAssetPath("ana", "fullBody"),
+      waving: characterAssetPath("ana", "waving"),
+    },
+  },
   lucas: { name: "Lucas", area: "Comercial", assets: {} },
   sofia: { name: "Sofia", area: "Atendimento", assets: {} },
   carlos: { name: "Carlos", area: "Compras", assets: {} },

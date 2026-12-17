@@ -178,7 +178,8 @@ test("personagens: elenco oficial mapeado pelo primeiro nome", () => {
 });
 
 test("personagens: sem retrato oficial, mostra espaço reservado identificado (nenhuma imagem gerada)", () => {
-  assert.ok(Object.values(AFTERME_CHARACTERS).every((character) => Object.keys(character.assets).length === 0), "nenhum retrato oficial foi entregue ainda");
+  const delivered = Object.entries(AFTERME_CHARACTERS).filter(([, character]) => Object.keys(character.assets).length > 0).map(([id]) => id);
+  assert.deepEqual(delivered, ["ana"], "só a Ana tem imagens oficiais entregues");
   const html = renderToStaticMarkup(<CharacterPortrait name="Carlos Comprador" employeeStatus="trabalhando" />);
   assert.match(html, /data-portrait="placeholder"/);
   assert.match(html, /am-avatar--placeholder/);
@@ -191,6 +192,19 @@ test("personagens: poses previstas, sem imagem inventada e figura ausente sem ar
   const { CHARACTER_FILES, CharacterFigure, characterAsset, characterAssetPath } = await import("../src/design-system/components/character");
   assert.deepEqual(Object.keys(CHARACTER_FILES).sort(), ["avatar", "fullBody", "portrait", "waving"]);
   assert.equal(characterAssetPath("ana", "waving"), "/characters/ana/waving.webp");
-  for (const id of Object.keys(AFTERME_CHARACTERS)) for (const pose of ["avatar", "portrait", "fullBody", "waving"] as const) assert.equal(characterAsset(id, pose), undefined, `${id}/${pose}`);
-  assert.equal(renderToStaticMarkup(<CharacterFigure name="Ana" pose="waving" />), "");
+  for (const id of Object.keys(AFTERME_CHARACTERS).filter((id) => id !== "ana")) for (const pose of ["avatar", "portrait", "fullBody", "waving"] as const) assert.equal(characterAsset(id, pose), undefined, `${id}/${pose}`);
+  assert.equal(renderToStaticMarkup(<CharacterFigure name="Carlos" pose="waving" />), "");
+});
+
+test("personagens: Ana usa as imagens oficiais entregues, com arquivo presente em public/", async () => {
+  const { existsSync } = await import("node:fs");
+  const { CharacterFigure, characterAsset, characterAssetPath } = await import("../src/design-system/components/character");
+  for (const pose of ["avatar", "portrait", "fullBody", "waving"] as const) {
+    assert.equal(characterAsset("ana", pose), characterAssetPath("ana", pose));
+    assert.ok(existsSync(`public${characterAssetPath("ana", pose)}`), `arquivo de ${pose}`);
+  }
+  const html = renderToStaticMarkup(<CharacterPortrait name="Ana Financeira" employeeStatus="trabalhando" />);
+  assert.match(html, /<img[^>]+src="[^"]*%2Fcharacters%2Fana%2Favatar\.webp/);
+  assert.doesNotMatch(html, /data-portrait="placeholder"/);
+  assert.match(renderToStaticMarkup(<CharacterFigure name="Ana" pose="waving" />), /src="\/characters\/ana\/waving\.webp"/);
 });

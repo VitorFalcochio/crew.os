@@ -181,5 +181,5 @@ Todas as demais rotas continuam acessíveis: departamentos pelo painel de contex
 - **Modo local:** tarefas delegadas ficam em "Planejando"; não há worker local (comportamento anterior). A conversa mostra o selo "Modo local · simulado".
 - **Histórico só no navegador** até a etapa D.
 - **Páginas legadas** abertas pelo painel ou por "Mais" ainda têm o visual anterior; a aba "Visão geral" do perfil ainda mostra números de demonstração e Configurações ainda cita "CrewOS".
-- **Imagens oficiais** dos personagens ainda não ligadas.
+- **Imagens oficiais:** só a Ana está ligada (avatar, retrato, corpo inteiro e aceno). Os outros cinco personagens seguem com espaço reservado até a entrega.
 
