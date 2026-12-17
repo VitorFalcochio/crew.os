@@ -10,7 +10,7 @@ import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MESSAGE_BLOCK_KINDS, blockToText, toMessageRow, type MessageBlock } from "../src/features/conversation/blocks";
 import { MessageBlocks } from "../src/components/conversation/message-blocks";
-import { shellNavItems } from "../src/features/shell/navigation";
+import { shellRoutes } from "../src/features/shell/navigation";
 
 const SAMPLE: Record<MessageBlock["kind"], MessageBlock> = {
   text: { kind: "text", text: "Encontrei 3 contas vencidas." },
@@ -73,5 +73,32 @@ test("chat-first: protótipo isolado (só em dev, fora do menu, sem backend, dad
   assert.doesNotMatch(sources, /fetch\(|\/api\/|useDemo|@\/lib\/supabase/, "o protótipo não pode chamar o backend nem o estado do produto");
   assert.match(readFileSync(`${dir}/prototype.tsx`, "utf8"), /Protótipo isolado · dados ilustrativos · nenhuma ação é executada/);
   assert.match(readFileSync(`${dir}/fixtures.ts`, "utf8"), /DADOS ILUSTRATIVOS/);
-  assert.ok(!shellNavItems.some((item) => item.href.startsWith("/design-system")), "o protótipo não entra no menu do produto");
+  assert.ok(!shellRoutes.some((item) => item.href.startsWith("/design-system")), "o protótipo não entra no menu do produto");
+});
+
+// ------------------------------------------------------------------ histórico (etapa A)
+
+test("histórico: só conversas da empresa atual, com pergunta do usuário, mais recentes primeiro", async () => {
+  const { buildChatHistory, parseChats } = await import("../src/features/conversation/chat-store");
+  const chats = {
+    "org-a-ana": [{ id: "1", from: "employee" as const, text: "Olá" }, { id: "2", from: "user" as const, text: "Quem está me devendo?", at: "2026-12-17T09:00:00Z" }],
+    "org-a-carlos": [{ id: "3", from: "user" as const, text: "  Cotar   papel  ", at: "2026-12-17T10:00:00Z" }],
+    "org-a-sofia": [{ id: "4", from: "employee" as const, text: "Olá, sou a Sofia" }],
+    "org-b-ana": [{ id: "5", from: "user" as const, text: "Segredo da outra empresa", at: "2026-12-17T11:00:00Z" }],
+  };
+  const history = buildChatHistory(chats, [{ id: "org-a-ana" }, { id: "org-a-carlos" }, { id: "org-a-sofia" }]);
+  assert.deepEqual(history.map((entry) => entry.employeeId), ["org-a-carlos", "org-a-ana"], "mais recente primeiro; saudação sozinha não conta");
+  assert.equal(history[0].title, "Cotar papel");
+  assert.ok(!JSON.stringify(history).includes("Segredo"), "conversa de outra empresa nunca aparece");
+  assert.deepEqual(parseChats("não é json"), {});
+  assert.deepEqual(parseChats("[1,2]"), {});
+  assert.equal(buildChatHistory({ x: [{ id: "1", from: "user", text: "a".repeat(200) }] }, [{ id: "x" }])[0].title.length, 60);
+});
+
+test("nova conversa: mensagem entregue uma única vez e só ao funcionário certo", async () => {
+  const { queueOutgoingMessage, takeOutgoingMessage } = await import("../src/features/conversation/chat-store");
+  queueOutgoingMessage({ employeeId: "ana", text: "Oi", intent: "ask" });
+  assert.equal(takeOutgoingMessage("carlos"), undefined);
+  assert.equal(takeOutgoingMessage("ana")?.text, "Oi");
+  assert.equal(takeOutgoingMessage("ana"), undefined, "recarregar ou voltar não reenvia");
 });

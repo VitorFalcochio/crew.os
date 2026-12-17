@@ -28,7 +28,7 @@ export function ShellHeader({ onOpenMenu, menuOpen }: { onOpenMenu: () => void; 
       <button type="button" className="am-shell-header__menu" onClick={onOpenMenu} aria-label="Abrir menu" aria-expanded={menuOpen} aria-controls="am-shell-drawer">
         <Menu size={18} aria-hidden="true" />
       </button>
-      <Link href="/central" className="am-shell-header__mark" aria-label="Afterme, visão geral"><AftermeMark size={22} /></Link>
+      <Link href="/chat" className="am-shell-header__mark" aria-label="Afterme, nova conversa"><AftermeMark size={22} /></Link>
       <Breadcrumbs items={crumbs} className="am-shell-header__crumbs" />
       <div className="am-shell-header__actions">
         {ready && !backendEnabled && <Badge tone="warning" dot className="am-shell-header__mode" title="Dados locais de validação; nenhuma ação externa é executada">Modo local · simulado</Badge>}
