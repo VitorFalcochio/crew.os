@@ -29,6 +29,12 @@ export interface AftermeCharacter {
   area: string;
   /** Imagens oficiais entregues, por pose. Vazio até a entrega. */
   assets: Partial<Record<CharacterPose, string>>;
+  /**
+   * Identidade cromática, tirada do figurino oficial (nunca inventada): `solid` é a cor da roupa,
+   * `soft` o fundo claro derivado e `text` a versão legível sobre fundo claro (contraste AA).
+   * Fica vazia até as imagens oficiais do personagem chegarem; sem ela, as telas usam neutros.
+   */
+  tone?: { solid: string; soft: string; text: string };
 }
 
 export const AFTERME_CHARACTERS: Record<string, AftermeCharacter> = {
@@ -41,6 +47,8 @@ export const AFTERME_CHARACTERS: Record<string, AftermeCharacter> = {
       fullBody: characterAssetPath("ana", "fullBody"),
       waving: characterAssetPath("ana", "waving"),
     },
+    // Suéter verde do figurino oficial (amostra de portrait.webp: rgb(38 111 68)).
+    tone: { solid: "#266f44", soft: "#edf5f0", text: "#1d5a37" },
   },
   lucas: { name: "Lucas", area: "Comercial", assets: {} },
   sofia: { name: "Sofia", area: "Atendimento", assets: {} },
