@@ -1,0 +1,257 @@
+/*
+ * Afterme · estrutura do painel (barra lateral, cabeçalho e coluna de conteúdo).
+ * Usa só tokens do design system. Tudo é escopado em `.am-shell`, a raiz `.am-theme` do painel.
+ *
+ * A coluna de conteúdo mantém as classes legadas `app-shell` e `content` para as páginas internas
+ * que ainda não foram migradas. Algumas regras abaixo têm seletores mais fortes de propósito,
+ * para neutralizar regras legadas de `.app-shell` (indicado em cada caso).
+ */
+
+.am-shell {
+  --_sidebar: 248px;
+  display: grid;
+  grid-template-columns: var(--_sidebar) minmax(0, 1fr);
+  min-height: 100vh;
+  background: var(--am-bg);
+}
+.am-shell[data-sidebar="collapsed"] { --_sidebar: 64px; }
+
+.am-shell__skip {
+  position: fixed; z-index: var(--am-z-toast, 60); top: var(--am-space-2); left: var(--am-space-2);
+  padding: var(--am-space-2) var(--am-space-3); border-radius: var(--am-radius-md);
+  background: var(--am-primary); color: var(--am-on-primary); font-size: var(--am-text-sm); font-weight: var(--am-weight-medium);
+  transform: translateY(-200%);
+}
+.am-shell__skip:focus { transform: none; }
+
+/* ------------------------------------------------------------ barra lateral */
+.am-shell__sidebar {
+  position: sticky; top: 0; height: 100vh; min-width: 0;
+  border-right: var(--am-border-width) solid var(--am-border-subtle);
+  background: var(--am-bg);
+}
+
+.am-shell-nav { display: flex; flex-direction: column; height: 100%; min-height: 0; padding: var(--am-space-3); gap: var(--am-space-3); }
+.am-shell-nav__top { display: flex; align-items: center; justify-content: space-between; gap: var(--am-space-2); min-height: 36px; padding: 0 var(--am-space-1); }
+.am-shell-nav__brand { display: inline-flex; align-items: center; color: var(--am-text); text-decoration: none; border-radius: var(--am-radius-md); }
+.am-shell-nav__collapse {
+  display: inline-grid; place-items: center; width: 28px; height: 28px; flex: none;
+  border: 0; border-radius: var(--am-radius-md); background: transparent; color: var(--am-text-tertiary); cursor: pointer;
+}
+.am-shell-nav__collapse:hover { background: var(--am-surface-hover); color: var(--am-text); }
+
+.am-shell-nav__scroll { flex: 1; min-height: 0; overflow-y: auto; display: grid; align-content: start; gap: var(--am-space-3); margin: 0 calc(-1 * var(--am-space-1)); padding: 0 var(--am-space-1); scrollbar-width: thin; }
+.am-shell-nav__section { display: grid; gap: var(--am-space-0-5); }
+.am-shell-nav__label {
+  margin: 0; padding: var(--am-space-0-5) var(--am-space-2-5);
+  font-size: var(--am-text-xs); line-height: var(--am-leading-xs); font-weight: var(--am-weight-medium); color: var(--am-text-tertiary);
+}
+.am-shell-nav__list, .am-shell-nav__sublist { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--am-space-0-5); }
+.am-shell-nav__sublist { margin: var(--am-space-0-5) 0 var(--am-space-1) var(--am-space-4); padding-left: var(--am-space-2); border-left: var(--am-border-width) solid var(--am-border-subtle); }
+
+.am-shell-nav__link, .am-shell-nav__sublink {
+  display: flex; align-items: center; gap: var(--am-space-2-5); width: 100%;
+  height: 30px; padding: 0 var(--am-space-2-5); border: 0; border-radius: var(--am-radius-md);
+  background: transparent; font: inherit; font-size: var(--am-text-sm); line-height: var(--am-leading-sm); font-weight: var(--am-weight-medium);
+  color: var(--am-text-secondary); text-decoration: none; text-align: left; cursor: pointer;
+  transition: background-color var(--am-duration-fast) var(--am-ease-standard), color var(--am-duration-fast) var(--am-ease-standard);
+}
+.am-shell-nav__sublink { height: 28px; padding: 0 var(--am-space-2); gap: var(--am-space-2); }
+.am-shell-nav__link > svg { flex: none; color: var(--am-text-tertiary); }
+.am-shell-nav__link:hover, .am-shell-nav__sublink:hover { background: var(--am-surface-hover); color: var(--am-text); }
+.am-shell-nav__link.is-active, .am-shell-nav__sublink.is-active { background: var(--am-surface); color: var(--am-text); box-shadow: var(--am-shadow-xs), inset 0 0 0 1px var(--am-border); }
+.am-shell-nav__link.is-active > svg { color: var(--am-text); }
+.am-shell-nav__text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.am-shell-nav__count {
+  min-width: 20px; height: 20px; padding: 0 var(--am-space-1-5); border-radius: var(--am-radius-full);
+  display: inline-grid; place-items: center; background: var(--am-surface-inverse); color: var(--am-text-inverse);
+  font-size: var(--am-text-xs); line-height: 1; font-weight: var(--am-weight-semibold); font-variant-numeric: tabular-nums;
+}
+.am-shell-nav__bottom { display: grid; gap: var(--am-space-1); padding-top: var(--am-space-3); border-top: var(--am-border-width) solid var(--am-border-subtle); }
+
+/* Recolhida: só ícones. O texto continua no DOM (lido por leitores de tela) e vira dica no hover. */
+.am-shell-nav--collapsed { padding-inline: var(--am-space-2); align-items: stretch; }
+.am-shell-nav--collapsed .am-shell-nav__top { flex-direction: column; gap: var(--am-space-2); padding: 0; }
+.am-shell-nav--collapsed .am-shell-nav__label { height: 1px; padding: 0; margin: var(--am-space-1) var(--am-space-2); overflow: hidden; color: transparent; background: var(--am-border-subtle); }
+.am-shell-nav--collapsed .am-shell-nav__link { justify-content: center; padding: 0; height: 32px; }
+.am-shell-nav--collapsed .am-shell-nav__text,
+.am-shell-nav--collapsed .am-shell-org__text,
+.am-shell-nav--collapsed .am-shell-org__chevron,
+.am-shell-nav--collapsed .am-shell-user__text {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+}
+.am-shell-nav--collapsed .am-shell-nav__count { position: absolute; transform: translate(11px, -9px); min-width: 16px; height: 16px; padding: 0 4px; font-size: 10px; }
+.am-shell-nav--collapsed .am-shell-nav__link { position: relative; }
+.am-shell-nav--collapsed .am-shell-org__trigger { justify-content: center; padding: var(--am-space-1); }
+
+/* ------------------------------------------------------------ empresa */
+.am-shell-org { position: relative; }
+.am-shell-org__trigger {
+  display: flex; align-items: center; gap: var(--am-space-2-5); width: 100%; min-height: 44px;
+  padding: var(--am-space-1-5) var(--am-space-2); border: var(--am-border-width) solid var(--am-border); border-radius: var(--am-radius-lg);
+  background: var(--am-surface); color: var(--am-text); font: inherit; text-align: left; cursor: pointer; box-shadow: var(--am-shadow-xs);
+}
+.am-shell-org__trigger:hover:not(:disabled) { border-color: var(--am-border-strong); }
+.am-shell-org__trigger:disabled { cursor: default; }
+.am-shell-org__text { flex: 1; min-width: 0; display: grid; }
+.am-shell-org__text strong { font-size: var(--am-text-sm); line-height: var(--am-leading-sm); font-weight: var(--am-weight-semibold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.am-shell-org__text small { font-size: var(--am-text-xs); line-height: var(--am-leading-xs); color: var(--am-text-tertiary); }
+.am-shell-org__chevron { flex: none; color: var(--am-text-tertiary); }
+.am-shell-org__menu { top: calc(100% + var(--am-space-1)); left: 0; width: max(100%, 232px); }
+
+/* ------------------------------------------------------------ usuário */
+.am-shell-user { display: flex; align-items: center; gap: var(--am-space-2-5); padding: var(--am-space-1-5) var(--am-space-1); min-width: 0; }
+.am-shell-user__text { flex: 1; min-width: 0; display: grid; }
+.am-shell-user__text strong { font-size: var(--am-text-sm); line-height: var(--am-leading-sm); font-weight: var(--am-weight-semibold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.am-shell-user__text small { font-size: var(--am-text-xs); line-height: var(--am-leading-xs); color: var(--am-text-tertiary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.am-shell-user form { display: contents; }
+.am-shell-user__logout {
+  display: inline-grid; place-items: center; width: 32px; height: 32px; flex: none;
+  border: 0; border-radius: var(--am-radius-md); background: transparent; color: var(--am-text-tertiary); cursor: pointer;
+}
+.am-shell-user__logout:hover { background: var(--am-surface-hover); color: var(--am-text); }
+.am-shell-user--collapsed { flex-direction: column; gap: var(--am-space-1); padding-inline: 0; }
+
+/* ------------------------------------------------------------ carregamento */
+.am-shell-skeleton { display: block; width: 70%; height: 10px; border-radius: var(--am-radius-full); background: var(--am-surface-sunken); }
+.am-shell-skeleton--square { width: 28px; height: 28px; border-radius: var(--am-radius-lg); flex: none; }
+.am-shell-skeleton--round { width: 28px; height: 28px; border-radius: var(--am-radius-full); flex: none; }
+
+/* ------------------------------------------------------------ menus suspensos */
+.am-shell-popover {
+  position: absolute; z-index: var(--am-z-dropdown, 30);
+  display: grid; gap: var(--am-space-1); padding: var(--am-space-1-5);
+  border: var(--am-border-width) solid var(--am-border); border-radius: var(--am-radius-lg);
+  background: var(--am-surface); color: var(--am-text); box-shadow: var(--am-shadow-lg);
+  font-size: var(--am-text-sm); line-height: var(--am-leading-sm);
+}
+.am-shell-popover--wide { top: calc(100% + var(--am-space-2)); right: 0; width: min(360px, calc(100vw - 2 * var(--am-space-4))); }
+.am-shell-popover__head { display: grid; gap: var(--am-space-0-5); padding: var(--am-space-2) var(--am-space-2) var(--am-space-2-5); border-bottom: var(--am-border-width) solid var(--am-border-subtle); }
+.am-shell-popover__head--row { display: flex; align-items: center; justify-content: space-between; padding-block: var(--am-space-1); }
+.am-shell-popover__head strong { font-weight: var(--am-weight-semibold); }
+.am-shell-popover__head span { font-size: var(--am-text-xs); color: var(--am-text-tertiary); }
+.am-shell-popover__list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--am-space-0-5); max-height: 360px; overflow-y: auto; }
+.am-shell-popover__list a {
+  display: flex; align-items: center; gap: var(--am-space-2-5); padding: var(--am-space-2); border-radius: var(--am-radius-md);
+  color: var(--am-text); text-decoration: none;
+}
+.am-shell-popover__list a:hover { background: var(--am-surface-hover); }
+.am-shell-popover__list a > svg { flex: none; color: var(--am-text-tertiary); }
+.am-shell-popover__list a > span { display: grid; min-width: 0; }
+.am-shell-popover__list strong { font-weight: var(--am-weight-medium); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.am-shell-popover__list small { font-size: var(--am-text-xs); line-height: var(--am-leading-xs); color: var(--am-text-tertiary); }
+.am-shell-popover__empty { display: flex; align-items: center; gap: var(--am-space-2); margin: 0; padding: var(--am-space-4) var(--am-space-2); color: var(--am-text-secondary); }
+.am-shell-popover__footer { display: block; padding: var(--am-space-2); border-top: var(--am-border-width) solid var(--am-border-subtle); color: var(--am-text-secondary); font-weight: var(--am-weight-medium); text-decoration: none; text-align: center; }
+.am-shell-popover__footer:hover { color: var(--am-text); }
+.am-shell-search__field {
+  display: flex; align-items: center; gap: var(--am-space-2); height: 40px; padding: 0 var(--am-space-3);
+  border: var(--am-border-width) solid var(--am-border-control); border-radius: var(--am-radius-md); color: var(--am-text-tertiary);
+}
+.am-shell-search__field:focus-within { border-color: var(--am-text); }
+.am-shell-search__field input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--am-text); font: inherit; }
+.am-shell-search__mark {
+  display: inline-grid; place-items: center; width: 24px; height: 24px; flex: none; border-radius: var(--am-radius-sm);
+  background: var(--am-surface-sunken); color: var(--am-text-secondary); font-size: var(--am-text-xs); font-weight: var(--am-weight-semibold);
+}
+
+/* ------------------------------------------------------------ coluna principal
+ * Seletor reforçado (0,4,0) para vencer `html[data-theme="light"] .app-shell` (0,2,1) e
+ * `.app-shell` do CSS legado, que definem grid e fundo próprios.
+ * Tipografia volta aos valores herdados que as páginas legadas esperavam (16px, 1.5).
+ */
+.am-theme.am-shell .am-shell__main.app-shell {
+  display: block; min-width: 0; grid-template-columns: none;
+  background: transparent;
+  font-size: 1rem; line-height: 1.5; font-feature-settings: normal; text-rendering: auto;
+}
+
+.am-shell-header {
+  position: sticky; top: 0; z-index: var(--am-z-sticky, 20);
+  display: flex; align-items: center; gap: var(--am-space-3);
+  height: 56px; padding: 0 var(--am-space-8);
+  border-bottom: var(--am-border-width) solid var(--am-border-subtle);
+  background: var(--am-bg); color: var(--am-text);
+  font-size: var(--am-text-base); line-height: var(--am-leading-base);
+}
+.am-shell-header__crumbs { flex: 1; min-width: 0; }
+.am-shell-header__actions { display: flex; align-items: center; gap: var(--am-space-1-5); margin-left: auto; }
+.am-shell-header__anchor { position: relative; }
+.am-shell-header__icon, .am-shell-header__menu {
+  position: relative; display: inline-grid; place-items: center; width: 36px; height: 36px;
+  border: 0; border-radius: var(--am-radius-md); background: transparent; color: var(--am-text-secondary); cursor: pointer;
+}
+.am-shell-header__icon:hover, .am-shell-header__icon[aria-expanded="true"], .am-shell-header__menu:hover { background: var(--am-surface-hover); color: var(--am-text); }
+.am-shell-header__icon--sm { width: 28px; height: 28px; }
+/* Só no celular (ver @media abaixo). */
+.am-shell-header__menu, .am-shell-header__mark { display: none; }
+.am-shell-header__dot {
+  position: absolute; top: 3px; right: 2px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: var(--am-radius-full);
+  display: inline-grid; place-items: center; background: var(--am-surface-inverse); color: var(--am-text-inverse);
+  box-shadow: 0 0 0 2px var(--am-bg); font-size: 10px; line-height: 1; font-weight: var(--am-weight-semibold);
+}
+.am-shell-header__cta { margin-left: var(--am-space-1); }
+
+/* ------------------------------------------------------------ conteúdo
+ * Vence `.app-shell .content` (0,2,0) e suas variantes responsivas do CSS legado.
+ */
+.am-shell .am-shell__main .am-shell__content.content { width: min(1440px, 100%); margin: 0 auto; padding: var(--am-space-8) var(--am-space-10) var(--am-space-16); }
+.am-shell__content:focus { outline: none; }
+
+/* ------------------------------------------------------------ menu móvel */
+.am-shell__drawer {
+  margin: 0; padding: 0; border: 0; width: min(300px, 86vw); max-width: none; height: 100dvh; max-height: none;
+  background: var(--am-bg); color: var(--am-text); box-shadow: var(--am-shadow-overlay);
+}
+.am-shell__drawer::backdrop { background: rgb(17 17 16 / 0.4); }
+.am-shell__drawer-panel { position: relative; height: 100%; }
+.am-shell__drawer-close {
+  position: absolute; z-index: 1; top: var(--am-space-3); right: var(--am-space-3);
+  display: inline-grid; place-items: center; width: 32px; height: 32px;
+  border: 0; border-radius: var(--am-radius-md); background: transparent; color: var(--am-text-secondary); cursor: pointer;
+}
+.am-shell__drawer-close:hover { background: var(--am-surface-hover); color: var(--am-text); }
+.am-shell__drawer .am-shell-nav__top { padding-right: 40px; }
+
+/* ------------------------------------------------------------ responsivo */
+@media (max-width: 1100px) {
+  .am-shell-header { padding: 0 var(--am-space-5); }
+  .am-shell .am-shell__main .am-shell__content.content { padding: var(--am-space-6) var(--am-space-6) var(--am-space-12); }
+}
+
+@media (max-width: 767px) {
+  .am-shell, .am-shell[data-sidebar="collapsed"] { grid-template-columns: minmax(0, 1fr); }
+  .am-shell__sidebar { display: none; }
+  .am-shell-header { padding: 0 var(--am-space-3) 0 var(--am-space-2); gap: var(--am-space-2); }
+  .am-shell-header__menu { display: inline-grid; }
+  .am-shell-header__mark { display: inline-flex; color: var(--am-text); }
+  /* No celular a trilha mostra só a página atual. */
+  .am-shell-header__crumbs li:not(:last-child) { display: none; }
+  .am-shell-header__mode { display: none; }
+  .am-shell-header__cta { width: 36px; padding: 0; justify-content: center; }
+  .am-shell-header__cta-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .am-shell .am-shell__main .am-shell__content.content { padding: var(--am-space-5) var(--am-space-4) var(--am-space-12); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .am-shell-nav__link, .am-shell-nav__sublink { transition: none; }
+}
+
+/* ------------------------------------------------------------ cabeçalho de página (PageHeader)
+ * Seletores com `.am-shell` (0,2,0+) para vencer `.app-shell h1` (0,1,1) e
+ * `html[data-theme="light"] .app-shell h1` do CSS legado.
+ */
+.am-shell .am-page-header {
+  display: flex; align-items: flex-end; justify-content: space-between; gap: var(--am-space-6); flex-wrap: wrap;
+  margin: 0 0 var(--am-space-8); padding: 0;
+  font-size: var(--am-text-base); line-height: var(--am-leading-base);
+}
+.am-shell .am-page-header__text { display: grid; gap: var(--am-space-1-5); min-width: 0; max-width: 72ch; }
+.am-shell .am-page-header__eyebrow { margin: 0; font-size: var(--am-text-xs); line-height: var(--am-leading-xs); font-weight: var(--am-weight-medium); letter-spacing: var(--am-tracking-caps); text-transform: uppercase; color: var(--am-text-tertiary); }
+.am-shell .am-page-header .am-page-header__title { margin: 0; font-size: var(--am-text-3xl); line-height: var(--am-leading-3xl); font-weight: var(--am-weight-semibold); letter-spacing: var(--am-tracking-tighter); color: var(--am-text); }
+.am-shell .am-page-header__description { margin: 0; font-size: var(--am-text-md); line-height: var(--am-leading-md); color: var(--am-text-secondary); }
+.am-shell .am-page-header__actions { display: flex; align-items: center; gap: var(--am-space-2); flex-wrap: wrap; }
+
+@media (max-width: 767px) {
+  .am-shell .am-page-header { margin-bottom: var(--am-space-6); }
+  .am-shell .am-page-header .am-page-header__title { font-size: var(--am-text-2xl); line-height: var(--am-leading-2xl); }
+}

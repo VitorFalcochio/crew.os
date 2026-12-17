@@ -17,6 +17,8 @@ interface ProcurementRequestInput { title: string; category: string; quantity: n
 interface Account { name: string; organization: string; email?: string; role: string }
 interface DemoContextValue extends DemoState {
   account: Account;
+  /** true depois que os dados reais (backend ou workspace local) foram carregados; antes disso o estado é o seed de exemplo. */
+  ready: boolean;
   backendEnabled: boolean;
   delegateTask: (input: DelegateInput) => Task;
   resolveApproval: (id: string, resolution: Approval["status"]) => void;
@@ -67,6 +69,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const [state, setState] = useState<DemoState>(initialDemoState);
   const [account, setAccount] = useState<Account>(initialAccount);
+  const [ready, setReady] = useState(false);
   const hydrated = useRef(false);
 
   const refreshBackend = useCallback(async () => {
@@ -76,6 +79,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     const payload = await response.json() as BootstrapPayload;
     setState(adaptBootstrap(payload));
     setAccount({ name: payload.account.name, organization: payload.account.organization.name, email: payload.account.email, role: payload.account.role });
+    setReady(true);
   }, [router]);
 
   useEffect(() => {
@@ -96,6 +100,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
       setState(workspace.state);
       setAccount({ name: workspace.account.name, email: workspace.account.email, organization: workspace.company.name, role: "owner" });
       hydrated.current = true;
+      setReady(true);
       void fetch("/api/integrations/google/status", { cache: "no-store" }).then(async (response) => response.ok ? response.json() as Promise<{ connected: boolean; requiresReauth?: boolean; connection?: { capabilities?: string[]; updatedAt?: string } }> : undefined).then((google) => {
         if (!google) return;
         setState((current) => {
@@ -535,7 +540,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     }
   }, [account, refreshBackend]);
 
-  const value = useMemo(() => ({ ...state, account, backendEnabled: hasBackend, delegateTask, resolveApproval, saveCollectionDraft, approveCollection, rejectCollection, retryCollection, reconcileCollectionAction: syncCollectionAction, toggleIntegration, hireEmployee, setEmployeeStatus, updateOrganization, importFinancialAccounts, runAnaAnalysis, processFinancialDocuments, confirmFinancialDocument, createFinancialHandoff, setFinancialBudget, createProcurementRequest, addSupplier, importSuppliers, requestSupplierQuotes, saveSupplierQuoteRequestDraft, approveSupplierQuoteRequest, rejectSupplierQuoteRequest, retrySupplierQuoteRequest, reconcileSupplierQuoteRequest: syncSupplierQuoteRequest, addSupportCase, prepareSupportReply, addSalesLead, importSalesLeads, updateSalesLeadStage, prepareSalesFollowup, saveAgentOutboundDraft, approveAgentOutbound, rejectAgentOutbound, retryAgentOutbound, reconcileAgentOutbound: syncAgentOutbound, logoutLocal, resetLocalMvp }), [state, account, delegateTask, resolveApproval, saveCollectionDraft, approveCollection, rejectCollection, retryCollection, syncCollectionAction, toggleIntegration, hireEmployee, setEmployeeStatus, updateOrganization, importFinancialAccounts, runAnaAnalysis, processFinancialDocuments, confirmFinancialDocument, createFinancialHandoff, setFinancialBudget, createProcurementRequest, addSupplier, importSuppliers, requestSupplierQuotes, saveSupplierQuoteRequestDraft, approveSupplierQuoteRequest, rejectSupplierQuoteRequest, retrySupplierQuoteRequest, syncSupplierQuoteRequest, addSupportCase, prepareSupportReply, addSalesLead, importSalesLeads, updateSalesLeadStage, prepareSalesFollowup, saveAgentOutboundDraft, approveAgentOutbound, rejectAgentOutbound, retryAgentOutbound, syncAgentOutbound, logoutLocal, resetLocalMvp]);
+  const value = useMemo(() => ({ ...state, account, ready, backendEnabled: hasBackend, delegateTask, resolveApproval, saveCollectionDraft, approveCollection, rejectCollection, retryCollection, reconcileCollectionAction: syncCollectionAction, toggleIntegration, hireEmployee, setEmployeeStatus, updateOrganization, importFinancialAccounts, runAnaAnalysis, processFinancialDocuments, confirmFinancialDocument, createFinancialHandoff, setFinancialBudget, createProcurementRequest, addSupplier, importSuppliers, requestSupplierQuotes, saveSupplierQuoteRequestDraft, approveSupplierQuoteRequest, rejectSupplierQuoteRequest, retrySupplierQuoteRequest, reconcileSupplierQuoteRequest: syncSupplierQuoteRequest, addSupportCase, prepareSupportReply, addSalesLead, importSalesLeads, updateSalesLeadStage, prepareSalesFollowup, saveAgentOutboundDraft, approveAgentOutbound, rejectAgentOutbound, retryAgentOutbound, reconcileAgentOutbound: syncAgentOutbound, logoutLocal, resetLocalMvp }), [state, account, ready, delegateTask, resolveApproval, saveCollectionDraft, approveCollection, rejectCollection, retryCollection, syncCollectionAction, toggleIntegration, hireEmployee, setEmployeeStatus, updateOrganization, importFinancialAccounts, runAnaAnalysis, processFinancialDocuments, confirmFinancialDocument, createFinancialHandoff, setFinancialBudget, createProcurementRequest, addSupplier, importSuppliers, requestSupplierQuotes, saveSupplierQuoteRequestDraft, approveSupplierQuoteRequest, rejectSupplierQuoteRequest, retrySupplierQuoteRequest, syncSupplierQuoteRequest, addSupportCase, prepareSupportReply, addSalesLead, importSalesLeads, updateSalesLeadStage, prepareSalesFollowup, saveAgentOutboundDraft, approveAgentOutbound, rejectAgentOutbound, retryAgentOutbound, syncAgentOutbound, logoutLocal, resetLocalMvp]);
   return <DemoContext.Provider value={value}>{children}</DemoContext.Provider>;
 }
 
