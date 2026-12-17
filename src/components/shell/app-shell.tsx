@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import { X } from "lucide-react";
+import { clsx } from "clsx";
 import { ThemeRoot } from "@/design-system/theme-root";
-import { shellDocumentTitle } from "@/features/shell/navigation";
+import { useDemo } from "@/features/demo/demo-provider";
+import { findEmployeeBySlug, isImmersiveRoute, shellDocumentTitle } from "@/features/shell/navigation";
 import { ShellSidebar } from "./shell-sidebar";
 import { ShellHeader } from "./shell-header";
 import "./shell.css";
@@ -21,6 +23,10 @@ function subscribeCollapsed(callback: () => void) {
 const readCollapsed = () => window.localStorage.getItem(COLLAPSED_KEY) === "1";
 const readCollapsedOnServer = () => false;
 
+/** Abre o menu móvel a partir de telas sem o cabeçalho clássico (conversa, pendências). */
+const ShellMenuContext = createContext<{ openMenu: () => void; menuOpen: boolean }>({ openMenu: () => {}, menuOpen: false });
+export const useShellMenu = () => useContext(ShellMenuContext);
+
 /**
  * Estrutura da área autenticada (Afterme).
  * A coluna de conteúdo mantém as classes `app-shell` e `content`: as páginas internas ainda usam
@@ -28,6 +34,8 @@ const readCollapsedOnServer = () => false;
  */
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const { employees } = useDemo();
+  const immersive = isImmersiveRoute(pathname);
   const collapsed = useSyncExternalStore(subscribeCollapsed, readCollapsed, readCollapsedOnServer);
   const drawerRef = useRef<HTMLDialogElement>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -44,18 +52,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // reaplica o título do layout em cada navegação (inclusive para a mesma rota), então o título
   // é reaplicado sempre que for trocado.
   useEffect(() => {
-    const desired = shellDocumentTitle(pathname);
+    const desired = shellDocumentTitle(pathname, { employeeName: (slug) => findEmployeeBySlug(employees, slug)?.name });
     const apply = () => { if (document.title !== desired) document.title = desired; };
     apply();
     const observer = new MutationObserver(apply);
     observer.observe(document.head, { subtree: true, childList: true, characterData: true });
     return () => observer.disconnect();
-  }, [pathname]);
+  }, [employees, pathname]);
   // Fecha o menu móvel quando a rota muda (navegação pelo histórico, por exemplo).
   useEffect(() => { drawerRef.current?.close(); }, [pathname]);
 
   return (
-    <ThemeRoot className="am-shell" data-sidebar={collapsed ? "collapsed" : "expanded"}>
+    <ShellMenuContext.Provider value={{ openMenu: openDrawer, menuOpen: drawerOpen }}>
+    <ThemeRoot className="am-shell" data-sidebar={collapsed ? "collapsed" : "expanded"} data-layout={immersive ? "conversation" : "page"}>
       <a href="#conteudo" className="am-shell__skip">Pular para o conteúdo</a>
       <aside className="am-shell__sidebar" aria-label="Barra lateral">
         <ShellSidebar collapsed={collapsed} onToggleCollapsed={toggleCollapsed} />
@@ -75,10 +84,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </dialog>
 
-      <div className="am-shell__main app-shell">
-        <ShellHeader onOpenMenu={openDrawer} menuOpen={drawerOpen} />
-        <main id="conteudo" className="content am-shell__content" tabIndex={-1}>{children}</main>
+      <div className={clsx("am-shell__main", !immersive && "app-shell")}>
+        {!immersive && <ShellHeader onOpenMenu={openDrawer} menuOpen={drawerOpen} />}
+        <main id="conteudo" className={clsx(immersive ? "am-shell__conversation" : "content am-shell__content")} tabIndex={-1}>{children}</main>
       </div>
     </ThemeRoot>
+    </ShellMenuContext.Provider>
   );
 }

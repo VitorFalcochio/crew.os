@@ -12,7 +12,7 @@ import { join, sep } from "node:path";
 import vm from "node:vm";
 import { renderToStaticMarkup } from "react-dom/server";
 import { resolveInitialTheme, themeScript } from "../src/lib/theme";
-import { activeNavItem, shellBreadcrumbs, shellDocumentTitle, shellNavItems } from "../src/features/shell/navigation";
+import { DEPARTMENT_WORKSPACE, activeRoute, chatHref, findEmployeeBySlug, isImmersiveRoute, shellBreadcrumbs, shellDocumentTitle, shellRoutes, shellRoutesIn } from "../src/features/shell/navigation";
 import { buildOverview, greetingFor } from "../src/features/overview/overview";
 import { AFTERME_CHARACTERS, CharacterPortrait, avatarStatusFor, characterIdFor } from "../src/design-system/components/character";
 import type { Activity, Approval, Employee, Task } from "../src/types/domain";
@@ -68,32 +68,56 @@ function appRoutes(dir = APP_DIR): string[] {
   });
 }
 
-test("navegação: toda página do painel tem acesso pelo menu (direto ou por um item pai)", () => {
+function effectiveRoute(route: string) {
+  const source = readFileSync(join(APP_DIR, ...route.slice(1).split("/"), "page.tsx"), "utf8");
+  const redirectTarget = source.match(/redirect\("([^"?]+)/)?.[1];
+  return redirectTarget && !source.includes("PageHeader") && source.length < 800 ? redirectTarget : route.replace(/\[[^\]]+\]/g, "x");
+}
+
+test("navegação: toda página do painel continua acessível (menu, Mais, painel do funcionário ou conversa)", () => {
   const routes = appRoutes();
-  assert.ok(routes.length >= 18, `rotas encontradas: ${routes.join(", ")}`);
+  assert.ok(routes.length >= 21, `rotas encontradas: ${routes.join(", ")}`);
   for (const route of routes) {
-    const source = readFileSync(join(APP_DIR, ...route.slice(1).split("/"), "page.tsx"), "utf8");
-    const redirectTarget = source.match(/redirect\("([^"?]+)/)?.[1];
-    const effective = redirectTarget && !source.includes("PageHeader") && source.length < 400 ? redirectTarget : route.replace(/\[[^\]]+\]/g, "x");
-    assert.ok(activeNavItem(effective), `rota sem acesso no menu: ${route}${redirectTarget ? ` (redireciona para ${redirectTarget})` : ""}`);
+    const effective = effectiveRoute(route);
+    const reachable = effective.startsWith("/chat/") || Boolean(activeRoute(effective));
+    assert.ok(reachable, `rota sem acesso: ${route} (efetiva: ${effective})`);
   }
 });
 
-test("navegação: nenhum destino do menu anterior foi removido", () => {
+test("navegação: nenhum destino anterior foi removido; ocultos são só os aprovados", () => {
   const previous = ["/central", "/workspace", "/diretor", "/equipe", "/financeiro", "/compras", "/atendimento", "/comercial", "/delegacoes", "/rotinas", "/aprovacoes", "/atividades", "/briefing", "/painel/lista-de-espera", "/store", "/configuracoes"];
-  const current = new Set(shellNavItems.map((item) => item.href));
-  for (const href of previous) assert.ok(current.has(href), `faltou ${href}`);
-  assert.equal(new Set(shellNavItems.map((item) => item.href)).size, shellNavItems.length, "sem itens duplicados");
+  for (const href of previous) {
+    const route = appRoutes().find((item) => item === href);
+    assert.ok(route, `página removida: ${href}`);
+    assert.ok(activeRoute(effectiveRoute(route)), `sem acesso: ${href}`);
+  }
+  assert.equal(effectiveRoute("/central"), "/chat", "a antiga visão geral leva ao Chat First");
+  assert.equal(effectiveRoute("/store"), "/catalogo");
+  assert.equal(new Set(shellRoutes.map((item) => item.href)).size, shellRoutes.length, "sem rotas duplicadas");
+  assert.deepEqual(shellRoutesIn("oculta").map((item) => item.href), ["/diretor", "/briefing"], "decisão aprovada: só Diretor e Briefing fora da navegação");
+  assert.deepEqual(shellRoutesIn("contexto").map((item) => item.href).sort(), Object.values(DEPARTMENT_WORKSPACE).sort(), "departamentos abrem pelo painel do funcionário");
+  assert.deepEqual(shellRoutesIn("principal").map((item) => item.href), ["/chat", "/pendencias", "/catalogo", "/configuracoes"]);
 });
 
-test("navegação: item ativo, trilha e título da aba", () => {
-  assert.equal(activeNavItem("/equipe/abc")?.href, "/equipe");
-  assert.equal(activeNavItem("/painel/lista-de-espera")?.href, "/painel/lista-de-espera");
-  assert.equal(activeNavItem("/centralizar"), undefined, "prefixo só vale por segmento");
-  assert.deepEqual(shellBreadcrumbs("/aprovacoes", { organization: "Empresa X" }), [{ label: "Empresa X", href: "/central" }, { label: "Aprovações" }]);
-  assert.deepEqual(shellBreadcrumbs("/equipe/ana-1", { organization: "Empresa X", employeeName: (id) => id === "ana-1" ? "Ana" : undefined }), [{ label: "Empresa X", href: "/central" }, { label: "Minha equipe", href: "/equipe" }, { label: "Ana" }]);
+test("navegação: rota ativa, conversa por funcionário, trilha e título", () => {
+  assert.equal(activeRoute("/equipe/abc")?.href, "/equipe");
+  assert.equal(activeRoute("/painel/lista-de-espera")?.href, "/painel/lista-de-espera");
+  assert.equal(activeRoute("/chatbot"), undefined, "prefixo só vale por segmento");
+  const team = [{ id: "uuid-1", name: "Ana" }, { id: "uuid-2", name: "Carlos" }, { id: "imob", name: "Rafael" }];
+  assert.equal(chatHref(team[0]), "/chat/ana");
+  assert.equal(chatHref(team[2]), "/chat/imob", "sem personagem oficial, usa o id");
+  assert.equal(findEmployeeBySlug(team, "carlos")?.id, "uuid-2");
+  assert.equal(findEmployeeBySlug(team, "uuid-1")?.name, "Ana", "links antigos por id continuam valendo");
+  assert.equal(findEmployeeBySlug(team, "marta"), undefined);
+  assert.ok(isImmersiveRoute("/chat") && isImmersiveRoute("/chat/ana") && isImmersiveRoute("/pendencias"));
+  assert.ok(!isImmersiveRoute("/financeiro"));
+  assert.deepEqual(shellBreadcrumbs("/aprovacoes", { organization: "Empresa X" }), [{ label: "Empresa X", href: "/chat" }, { label: "Aprovações" }]);
+  assert.deepEqual(shellBreadcrumbs("/equipe/ana-1", { organization: "Empresa X", employeeName: (id) => id === "ana-1" ? "Ana" : undefined }), [{ label: "Empresa X", href: "/chat" }, { label: "Minha equipe", href: "/equipe" }, { label: "Ana" }]);
   assert.equal(shellBreadcrumbs("/equipe/desconhecido", { organization: "Empresa X" })[2].label, "Funcionário");
   assert.equal(shellDocumentTitle("/financeiro"), "Financeiro · Afterme");
+  assert.equal(shellDocumentTitle("/chat"), "Nova conversa · Afterme");
+  assert.equal(shellDocumentTitle("/chat/ana", { employeeName: (slug) => findEmployeeBySlug(team, slug)?.name }), "Ana · Afterme");
+  assert.equal(shellDocumentTitle("/chat/xyz"), "Conversa · Afterme");
 });
 
 // ------------------------------------------------------------------ visão geral
@@ -121,12 +145,14 @@ test("visão geral: contagens diretas dos registros, sem estimativas", () => {
   assert.deepEqual(Object.keys(overview).sort(), ["completed", "failed", "hired", "inProgress", "pendingApprovals", "recentActivities", "waitingDecision", "workingNow"]);
 });
 
-test("visão geral: a página não usa estimativas nem dados de demonstração", () => {
-  const page = readFileSync(join(APP_DIR, "central", "page.tsx"), "utf8");
-  for (const forbidden of ["buildCrewImpactSummary", "timeSaved", "moneyRecovered", ".performance", ".savings", "Math.round(", "schedules"]) {
-    assert.ok(!page.includes(forbidden), `a visão geral não deve usar ${forbidden}`);
+test("Chat First: telas novas não usam estimativas nem mostram o seed antes dos dados reais", () => {
+  for (const file of [["chat", "page.tsx"], ["chat", "[employee]", "page.tsx"]]) {
+    const page = readFileSync(join(APP_DIR, ...file), "utf8");
+    for (const forbidden of ["buildCrewImpactSummary", "timeSaved", "moneyRecovered", ".performance", ".savings", "Math.round(", "schedules", "CrewOS"]) {
+      assert.ok(!page.includes(forbidden), `${file.join("/")} não deve usar ${forbidden}`);
+    }
+    assert.match(page, /!ready/, `${file.join("/")} espera os dados reais`);
   }
-  assert.match(page, /if \(!ready\) return <OverviewSkeleton \/>/, "não renderiza o seed de exemplo antes dos dados reais");
 });
 
 test("saudação pela hora", () => {
@@ -142,8 +168,9 @@ test("saudação pela hora", () => {
 test("personagens: elenco oficial mapeado pelo primeiro nome", () => {
   assert.equal(characterIdFor("Ana Financeiro Digital"), "ana");
   assert.equal(characterIdFor("Júlia"), "julia");
-  assert.equal(characterIdFor("Marta"), undefined);
-  assert.deepEqual(Object.keys(AFTERME_CHARACTERS).sort(), ["ana", "carlos", "julia", "lucas", "sofia"]);
+  assert.equal(characterIdFor("Marta"), "marta");
+  assert.equal(characterIdFor("Diretor"), undefined);
+  assert.deepEqual(Object.keys(AFTERME_CHARACTERS).sort(), ["ana", "carlos", "julia", "lucas", "marta", "sofia"]);
   assert.equal(avatarStatusFor("trabalhando"), "working");
   assert.equal(avatarStatusFor("aguardando aprovação"), "waiting");
   assert.equal(avatarStatusFor("com erro"), "blocked");
@@ -151,11 +178,33 @@ test("personagens: elenco oficial mapeado pelo primeiro nome", () => {
 });
 
 test("personagens: sem retrato oficial, mostra espaço reservado identificado (nenhuma imagem gerada)", () => {
-  assert.ok(Object.values(AFTERME_CHARACTERS).every((character) => !character.portrait), "nenhum retrato oficial foi entregue ainda");
+  const delivered = Object.entries(AFTERME_CHARACTERS).filter(([, character]) => Object.keys(character.assets).length > 0).map(([id]) => id);
+  assert.deepEqual(delivered, ["ana"], "só a Ana tem imagens oficiais entregues");
   const html = renderToStaticMarkup(<CharacterPortrait name="Carlos Comprador" employeeStatus="trabalhando" />);
   assert.match(html, /data-portrait="placeholder"/);
   assert.match(html, /am-avatar--placeholder/);
   assert.match(html, /title="Retrato oficial de Carlos em produção"/);
   assert.match(html, /aria-label="Carlos Comprador, trabalhando"/);
   assert.doesNotMatch(html, /<img/);
+});
+
+test("personagens: poses previstas, sem imagem inventada e figura ausente sem arquivo", async () => {
+  const { CHARACTER_FILES, CharacterFigure, characterAsset, characterAssetPath } = await import("../src/design-system/components/character");
+  assert.deepEqual(Object.keys(CHARACTER_FILES).sort(), ["avatar", "fullBody", "portrait", "waving"]);
+  assert.equal(characterAssetPath("ana", "waving"), "/characters/ana/waving.webp");
+  for (const id of Object.keys(AFTERME_CHARACTERS).filter((id) => id !== "ana")) for (const pose of ["avatar", "portrait", "fullBody", "waving"] as const) assert.equal(characterAsset(id, pose), undefined, `${id}/${pose}`);
+  assert.equal(renderToStaticMarkup(<CharacterFigure name="Carlos" pose="waving" />), "");
+});
+
+test("personagens: Ana usa as imagens oficiais entregues, com arquivo presente em public/", async () => {
+  const { existsSync } = await import("node:fs");
+  const { CharacterFigure, characterAsset, characterAssetPath } = await import("../src/design-system/components/character");
+  for (const pose of ["avatar", "portrait", "fullBody", "waving"] as const) {
+    assert.equal(characterAsset("ana", pose), characterAssetPath("ana", pose));
+    assert.ok(existsSync(`public${characterAssetPath("ana", pose)}`), `arquivo de ${pose}`);
+  }
+  const html = renderToStaticMarkup(<CharacterPortrait name="Ana Financeira" employeeStatus="trabalhando" />);
+  assert.match(html, /<img[^>]+src="[^"]*%2Fcharacters%2Fana%2Favatar\.webp/);
+  assert.doesNotMatch(html, /data-portrait="placeholder"/);
+  assert.match(renderToStaticMarkup(<CharacterFigure name="Ana" pose="waving" />), /src="\/characters\/ana\/waving\.webp"/);
 });

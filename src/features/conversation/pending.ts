@@ -1,0 +1,21 @@
+/**
+ * Central de pendências (etapa C): o que depende do gestor, de todas as conversas.
+ * Só estados reais: aprovações pendentes, tarefas com falha e integrações que pedem ação.
+ * Função pura, testada em tests/chat-first.test.tsx.
+ */
+import type { Approval, Integration, Task } from "@/types/domain";
+
+const ATTENTION: NonNullable<Integration["status"]>[] = ["expired", "error", "requires_reauth"];
+
+export const INTEGRATION_STATUS_LABEL: Record<string, string> = {
+  expired: "Conexão expirada",
+  error: "Erro na conexão",
+  requires_reauth: "Precisa reconectar",
+};
+
+export function buildPending(input: { approvals: Approval[]; tasks: Task[]; integrations: Integration[] }) {
+  const approvals = input.approvals.filter((approval) => approval.status === "pendente");
+  const failed = input.tasks.filter((task) => task.status === "falhou");
+  const integrations = input.integrations.filter((integration) => integration.status && ATTENTION.includes(integration.status));
+  return { approvals, failed, integrations, total: approvals.length + failed.length + integrations.length };
+}

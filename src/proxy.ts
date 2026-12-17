@@ -3,6 +3,14 @@ import { NextResponse } from "next/server";
 import { updateSession } from "@/lib/supabase/proxy";
 
 export async function proxy(request: NextRequest) {
+  // Chat First: a antiga visão geral leva à nova conversa antes de renderizar qualquer coisa.
+  // A verificação de sessão continua acontecendo no pedido seguinte (/chat), sem alteração.
+  if (request.nextUrl.pathname === "/central") {
+    const destination = request.nextUrl.clone();
+    destination.pathname = "/chat";
+    destination.search = "";
+    return NextResponse.redirect(destination);
+  }
   if (request.nextUrl.pathname === "/autonomia") {
     const destination = request.nextUrl.clone();
     destination.pathname = "/equipe";
