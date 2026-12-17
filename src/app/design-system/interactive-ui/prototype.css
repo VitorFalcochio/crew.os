@@ -1,0 +1,31 @@
+/* Layout do protótipo AIUI. Isolado: só vale dentro de .aiui-proto (rota /design-system/interactive-ui). */
+
+.am-theme.aiui-proto { min-height: 100dvh; background: var(--am-bg); color: var(--am-text); font-family: var(--am-font-sans); }
+.aiui-proto :is(h1, h2, h3) { font-family: var(--am-font-sans); letter-spacing: normal; }
+
+.aiui-proto .aiui-proto__ribbon { margin: 0; padding: 6px var(--am-space-4); text-align: center; font-size: var(--am-text-xs); color: var(--am-warning-text); background: var(--am-warning-bg); border-bottom: var(--am-border-width) solid var(--am-warning-border, transparent); }
+
+.aiui-proto .aiui-proto__header { position: sticky; top: 0; z-index: 2; }
+.aiui-proto .aiui-proto__top { display: flex; align-items: center; gap: var(--am-space-3); padding: var(--am-space-3) var(--am-space-6); background: var(--am-bg); border-bottom: var(--am-border-width) solid var(--am-border-subtle); }
+.aiui-proto .aiui-proto__top > div { flex: 1; min-width: 0; }
+.aiui-proto .aiui-proto__top h1 { margin: 0; font-size: var(--am-text-md); font-weight: var(--am-weight-semibold); }
+.aiui-proto .aiui-proto__top p { margin: 0; font-size: var(--am-text-xs); color: var(--am-text-tertiary); }
+
+.aiui-proto .aiui-proto__main { padding: var(--am-space-8) var(--am-space-6) var(--am-space-16, 64px); }
+.aiui-proto .aiui-proto__thread { list-style: none; margin: 0 auto; padding: 0; width: min(100%, 760px); display: grid; gap: var(--am-space-8); }
+
+.aiui-proto .aiui-proto__msg { display: grid; min-width: 0; }
+.aiui-proto .aiui-proto__msg[data-author="user"] { justify-items: end; }
+.aiui-proto .aiui-proto__msg[data-author="user"] p { margin: 0; max-width: min(82%, 580px); background: var(--am-surface-subtle); border-radius: var(--am-radius-xl); padding: var(--am-space-2-5, 10px) var(--am-space-4); font-size: var(--am-text-md); line-height: 1.6; }
+
+.aiui-proto .aiui-proto__events { display: grid; gap: var(--am-space-2); padding: var(--am-space-3) var(--am-space-4); border: var(--am-border-width) dashed var(--am-border-strong); border-radius: var(--am-radius-lg); font-size: var(--am-text-sm); }
+.aiui-proto .aiui-proto__events p { margin: 0; color: var(--am-text-secondary); }
+.aiui-proto .aiui-proto__events-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--am-space-2); }
+.aiui-proto .aiui-proto__events-head > span { display: inline-flex; gap: var(--am-space-2); }
+.aiui-proto .aiui-proto__log { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--am-space-1-5, 6px); }
+.aiui-proto .aiui-proto__log li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--am-space-2); font-size: var(--am-text-xs); color: var(--am-text-secondary); font-variant-numeric: tabular-nums; }
+
+@media (max-width: 640px) {
+  .aiui-proto .aiui-proto__top { padding: var(--am-space-3) var(--am-space-4); }
+  .aiui-proto .aiui-proto__main { padding: var(--am-space-5) var(--am-space-4) var(--am-space-10, 40px); }
+}
