@@ -10,6 +10,7 @@ import { CharacterFigure, characterAsset, characterIdFor } from "@/design-system
 import { ChatComposer, ChatTopbar, IntentSwitch } from "@/components/conversation/chat-ui";
 import { useDemo } from "@/features/demo/demo-provider";
 import { queueOutgoingMessage, type ChatIntent } from "@/features/conversation/chat-store";
+import { buildPending } from "@/features/conversation/pending";
 import { chatSuggestionsFor } from "@/features/conversation/use-employee-chat";
 import { chatHref } from "@/features/shell/navigation";
 import type { Employee } from "@/types/domain";
@@ -18,12 +19,12 @@ import "@/components/conversation/chat.css";
 /** Nova conversa: tela inicial da área autenticada (Chat First). */
 export default function NewConversationPage() {
   const router = useRouter();
-  const { ready, employees, approvals } = useDemo();
+  const { ready, employees, approvals, tasks, integrations } = useDemo();
   const hired = employees.filter((employee) => employee.hired);
   const [selected, setSelected] = useState<string>();
   const [intent, setIntent] = useState<ChatIntent>("ask");
   const target = hired.find((employee) => employee.id === selected) ?? hired[0];
-  const pending = approvals.filter((approval) => approval.status === "pendente").length;
+  const pending = buildPending({ approvals, tasks, integrations }).total;
 
   function start(employee: Employee, text: string, as: ChatIntent = "ask") {
     queueOutgoingMessage({ employeeId: employee.id, text, intent: as });
@@ -67,7 +68,7 @@ export default function NewConversationPage() {
             <ul className="am-chat-chips" aria-label="Sugestões">
               {chatSuggestionsFor(target.id).map((suggestion) => <li key={suggestion}><button type="button" onClick={() => start(target, suggestion)}>{suggestion}</button></li>)}
             </ul>
-            {pending > 0 && <p className="am-chat-new__note"><Link href="/aprovacoes">{pending} {pending === 1 ? "decisão aguarda" : "decisões aguardam"} você</Link></p>}
+            {pending > 0 && <p className="am-chat-new__note"><Link href="/pendencias">{pending} {pending === 1 ? "pendência aguarda" : "pendências aguardam"} você na Central de pendências</Link></p>}
           </div>
         </section>
       )}

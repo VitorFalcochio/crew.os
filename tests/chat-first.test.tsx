@@ -135,3 +135,21 @@ test("perfil antigo: aba Desempenho oculta (métricas do seed)", () => {
   const tabs = page.match(/const tabs = \[([^\]]+)\]/)?.[1] ?? "";
   assert.ok(tabs.includes("Conversa") && !tabs.includes("Desempenho"));
 });
+
+// ------------------------------------------------------------------ central de pendências (etapa C)
+
+test("pendências: aprovações pendentes, tarefas com falha e conexões que pedem ação, nada mais", async () => {
+  const { buildPending } = await import("../src/features/conversation/pending");
+  const result = buildPending({
+    approvals: [{ status: "pendente" }, { status: "aprovada" }, { status: "ajuste solicitado" }] as never,
+    tasks: [{ status: "falhou" }, { status: "executando" }, { status: "concluída" }] as never,
+    integrations: [{ status: "requires_reauth" }, { status: "connected" }, { status: "disconnected" }, { status: "expired" }, {}] as never,
+  });
+  assert.equal(result.approvals.length, 1);
+  assert.equal(result.failed.length, 1);
+  assert.equal(result.integrations.length, 2, "desconectada por escolha não é pendência");
+  assert.equal(result.total, 4);
+  const page = readFileSync("src/app/(app)/pendencias/page.tsx", "utf8");
+  assert.match(page, /!ready/);
+  assert.match(page, /externalActionId/, "e-mail externo vai para a revisão completa");
+});

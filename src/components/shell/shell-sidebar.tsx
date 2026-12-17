@@ -3,13 +3,14 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useMemo } from "react";
-import { Building2, ChevronsUpDown, CreditCard, Ellipsis, LogOut, Moon, PanelLeftClose, PanelLeftOpen, PlugZap, Plus, Settings, Sun, UserPlus } from "lucide-react";
+import { Building2, ChevronsUpDown, CreditCard, Ellipsis, Inbox, LogOut, Moon, PanelLeftClose, PanelLeftOpen, PlugZap, Plus, Settings, Sun, UserPlus } from "lucide-react";
 import { clsx } from "clsx";
 import { Logo, AftermeMark, Avatar } from "@/design-system/components/identity";
 import { CharacterPortrait } from "@/design-system/components/character";
 import { useDemo } from "@/features/demo/demo-provider";
 import { logout } from "@/features/auth/actions";
 import { useChatHistory } from "@/features/conversation/chat-store";
+import { buildPending } from "@/features/conversation/pending";
 import { chatHref, shellRoutesIn } from "@/features/shell/navigation";
 import { applyTheme, useProductTheme } from "@/components/layout/theme-toggle";
 import { usePopover } from "./use-popover";
@@ -30,7 +31,8 @@ export interface ShellSidebarProps {
  */
 export function ShellSidebar({ collapsed = false, onToggleCollapsed, onNavigate }: ShellSidebarProps) {
   const pathname = usePathname();
-  const { approvals, employees, ready } = useDemo();
+  const { approvals, employees, integrations, ready, tasks } = useDemo();
+  const pendingTotal = ready ? buildPending({ approvals, tasks, integrations }).total : 0;
   const hired = useMemo(() => (ready ? employees.filter((employee) => employee.hired) : []), [employees, ready]);
   const history = useChatHistory(hired);
   const waiting = new Set(approvals.filter((approval) => approval.status === "pendente").map((approval) => approval.employeeId));
@@ -106,6 +108,11 @@ export function ShellSidebar({ collapsed = false, onToggleCollapsed, onNavigate 
       </nav>
 
       <div className="am-shell-nav__bottom">
+        <Link href="/pendencias" className={clsx("am-shell-nav__link", pathname === "/pendencias" && "is-active")} aria-current={pathname === "/pendencias" ? "page" : undefined} title={collapsed ? "Central de pendências" : undefined} onClick={onNavigate}>
+          <Inbox size={16} strokeWidth={1.8} aria-hidden="true" />
+          <span className="am-shell-nav__text">Central de pendências</span>
+          {pendingTotal > 0 && <span className="am-shell-nav__count">{pendingTotal}<span className="am-sr-only"> pendentes</span></span>}
+        </Link>
         <Link href="/configuracoes" className={clsx("am-shell-nav__link", pathname.startsWith("/configuracoes") && "is-active")} aria-current={pathname === "/configuracoes" ? "page" : undefined} title={collapsed ? "Configurações" : undefined} onClick={onNavigate}>
           <Settings size={16} strokeWidth={1.8} aria-hidden="true" />
           <span className="am-shell-nav__text">Configurações</span>
