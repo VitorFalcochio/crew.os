@@ -9,12 +9,6 @@ const revealSelector = [
   ".crew-command-card",
   ".crew-metric-strip",
   ".crew-panel",
-  ".landing-section-heading",
-  ".landing-feature-main",
-  ".landing-feature-stack > article",
-  ".landing-employee-grid > article",
-  ".landing-steps > article",
-  ".landing-final-cta > *:not(.landing-cta-grid)",
 ].join(",");
 
 export function MotionSystem() {
