@@ -238,6 +238,8 @@ Para ativar: copie o arquivo e registre o caminho em `assets` (por exemplo `asse
 
 **Entregues:** Ana, nas quatro poses. Os arquivos vieram das três imagens oficiais (retrato, corpo inteiro e acenando), só convertidos para WebP e redimensionados (retrato 512×512, corpo inteiro e aceno com 960 px de altura). O `avatar` é um recorte do rosto do próprio retrato (192×192), para ficar legível em tamanhos pequenos. Lucas, Sofia, Carlos, Júlia e Marta continuam com espaço reservado.
 
+**Cor de identidade (`tone`).** Cada personagem pode ter uma cor tirada do figurino oficial: `solid` (a roupa), `soft` (fundo claro) e `text` (legível sobre fundo claro). Ela só é registrada quando a arte chega, por amostragem da própria imagem. A da Ana vem do suéter verde (`#266F44`). Sem `tone`, as telas usam neutros: a cor nunca é inventada. O site comercial usa a cor no explorador de funcionários (ver `docs/design/LANDING_PAGE.md`).
+
 **Os retratos atuais não atendem à direção** e devem ser substituídos. Eles são fotorrealistas, com fundo preto e luz roxa e amarela. **Nenhuma imagem nova foi gerada nesta etapa.** A vitrine mostra espaços reservados, marcados como "a produzir".
 
 **Briefing para ilustração:**
