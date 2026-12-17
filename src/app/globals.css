@@ -5261,23 +5261,6 @@ h3 {
 
 /* Motion language */
 
-:root {
-  --pointer-x: 50vw;
-  --pointer-y: 35vh;
-}
-
-.motion-cursor-glow {
-  position: fixed;
-  z-index: 9999;
-  left: 0;
-  top: 0;
-  width: 100vw;
-  height: 100vh;
-  pointer-events: none;
-  background: radial-gradient(340px circle at var(--pointer-x) var(--pointer-y),rgba(239,255,61,.035),transparent 72%);
-  will-change: background;
-}
-
 .content>*,
 .auth-form,
 .onboarding-wrap {
@@ -5659,10 +5642,6 @@ h3 {
     opacity: 1 !important;
     transform: none !important;
     filter: none !important;
-  }
-
-  .motion-cursor-glow {
-    display: none !important;
   }
 }
 

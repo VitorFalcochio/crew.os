@@ -138,7 +138,7 @@ test("CSS do design system só atinge elementos dentro de .am-* (não altera tel
   };
   walk(css);
   assert.ok(selectors.length > 100);
-  const allowedGlobal = new Set(["body:has(.am-theme) .motion-cursor-glow", "from", "to"]);
+  const allowedGlobal = new Set(["from", "to"]);
   const outside = selectors.filter((s) => !allowedGlobal.has(s) && !/(^|[\s>+~(])\.am-/.test(s) && !s.startsWith("a.am-"));
   assert.deepEqual(outside, []);
 });

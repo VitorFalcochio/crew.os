@@ -4,10 +4,6 @@
  */
 
 /* ============================================================ raiz */
-/* Única exceção ao escopo: o brilho de cursor amarelo do tema antigo (MotionSystem, global)
-   cobre a página inteira. Ele é ocultado só em páginas que usam o design system. */
-body:has(.am-theme) .motion-cursor-glow { display: none; }
-
 .am-theme {
   font-family: var(--am-font-sans);
   font-size: var(--am-text-base);
