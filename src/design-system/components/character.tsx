@@ -3,24 +3,51 @@ import { Avatar, type AvatarProps, type AvatarStatus } from "./identity";
 /**
  * Elenco oficial da Afterme: um personagem 3D por funcionário do catálogo.
  *
- * Os retratos oficiais ainda não foram entregues. Quando chegarem, preencha `portrait` com o
- * caminho do arquivo em /public (WebP/AVIF, rosto 1:1, ver o briefing em
- * docs/design/DESIGN_SYSTEM.md) e todos os pontos que usam CharacterPortrait passam a exibi-lo.
- * Enquanto `portrait` estiver vazio, o componente mostra um espaço reservado identificado.
+ * As imagens são produzidas externamente e ainda não foram adicionadas ao projeto. Quando um
+ * arquivo chegar, coloque-o em `public/characters/<id>/<arquivo>` (nomes em CHARACTER_FILES) e
+ * registre o caminho em `assets` (use `characterAssetPath`). Todos os pontos que usam
+ * CharacterPortrait ou CharacterFigure passam a exibi-lo. Nada é gerado aqui: sem arquivo,
+ * o componente mostra um espaço reservado identificado (ou nada, no caso de figuras).
  */
+export type CharacterPose = "avatar" | "portrait" | "fullBody" | "waving";
+
+/** Arquivo esperado para cada pose (WebP; avatar e retrato 1:1, corpo inteiro e aceno em pé). */
+export const CHARACTER_FILES: Record<CharacterPose, string> = {
+  avatar: "avatar.webp",
+  portrait: "portrait.webp",
+  fullBody: "full-body.webp",
+  waving: "waving.webp",
+};
+
+export function characterAssetPath(id: string, pose: CharacterPose) {
+  return `/characters/${id}/${CHARACTER_FILES[pose]}`;
+}
+
 export interface AftermeCharacter {
   name: string;
-  /** Caminho do retrato oficial (rosto 1:1). Vazio até a entrega. */
-  portrait?: string;
+  /** Área de atuação do funcionário. */
+  area: string;
+  /** Imagens oficiais entregues, por pose. Vazio até a entrega. */
+  assets: Partial<Record<CharacterPose, string>>;
 }
 
 export const AFTERME_CHARACTERS: Record<string, AftermeCharacter> = {
-  ana: { name: "Ana" },
-  carlos: { name: "Carlos" },
-  sofia: { name: "Sofia" },
-  julia: { name: "Júlia" },
-  lucas: { name: "Lucas" },
+  ana: { name: "Ana", area: "Financeiro", assets: {} },
+  lucas: { name: "Lucas", area: "Comercial", assets: {} },
+  sofia: { name: "Sofia", area: "Atendimento", assets: {} },
+  carlos: { name: "Carlos", area: "Compras", assets: {} },
+  julia: { name: "Júlia", area: "Marketing", assets: {} },
+  marta: { name: "Marta", area: "Fiscal e tributário", assets: {} },
 };
+
+/** Imagem oficial de uma pose, se já entregue. Avatar e retrato substituem um ao outro. */
+export function characterAsset(id: string | undefined, pose: CharacterPose) {
+  const assets = id ? AFTERME_CHARACTERS[id]?.assets : undefined;
+  if (!assets) return undefined;
+  if (pose === "avatar") return assets.avatar ?? assets.portrait;
+  if (pose === "portrait") return assets.portrait ?? assets.avatar;
+  return assets[pose];
+}
 
 /** Identifica o personagem pelo primeiro nome do funcionário (os ids do backend são UUIDs). */
 export function characterIdFor(name: string) {
@@ -41,18 +68,30 @@ export interface CharacterPortraitProps extends Omit<AvatarProps, "src" | "place
   /** Status do funcionário digital, como vem do domínio ("trabalhando", "disponível"...). */
   employeeStatus?: string;
   characterId?: string;
+  /** "avatar" (padrão) para tamanhos pequenos; "portrait" para destaque. */
+  pose?: "avatar" | "portrait";
 }
 
-export function CharacterPortrait({ name, characterId, employeeStatus, ...props }: CharacterPortraitProps) {
-  const id = characterId ?? characterIdFor(name);
-  const portrait = id ? AFTERME_CHARACTERS[id]?.portrait : undefined;
+export function CharacterPortrait({ name, characterId, employeeStatus, pose = "avatar", ...props }: CharacterPortraitProps) {
+  const image = characterAsset(characterId ?? characterIdFor(name), pose);
   return (
     <Avatar
       {...props}
       name={name}
-      src={portrait}
+      src={image}
       status={avatarStatusFor(employeeStatus)}
-      placeholder={portrait ? undefined : `Retrato oficial de ${name.split(/\s+/)[0]} em produção`}
+      placeholder={image ? undefined : `Retrato oficial de ${name.split(/\s+/)[0]} em produção`}
     />
   );
+}
+
+/**
+ * Figura de corpo inteiro ou acenando. Sem a imagem oficial não renderiza nada:
+ * figura é decorativa e não deve virar um espaço vazio na interface.
+ */
+export function CharacterFigure({ name, characterId, pose, className, height = 200 }: { name: string; characterId?: string; pose: "fullBody" | "waving"; className?: string; height?: number }) {
+  const image = characterAsset(characterId ?? characterIdFor(name), pose);
+  if (!image) return null;
+  // eslint-disable-next-line @next/next/no-img-element -- proporção livre por personagem; arquivo local e leve (WebP)
+  return <img className={className} src={image} alt="" height={height} style={{ height, width: "auto" }} />;
 }

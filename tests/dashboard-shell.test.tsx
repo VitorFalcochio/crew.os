@@ -142,8 +142,9 @@ test("saudação pela hora", () => {
 test("personagens: elenco oficial mapeado pelo primeiro nome", () => {
   assert.equal(characterIdFor("Ana Financeiro Digital"), "ana");
   assert.equal(characterIdFor("Júlia"), "julia");
-  assert.equal(characterIdFor("Marta"), undefined);
-  assert.deepEqual(Object.keys(AFTERME_CHARACTERS).sort(), ["ana", "carlos", "julia", "lucas", "sofia"]);
+  assert.equal(characterIdFor("Marta"), "marta");
+  assert.equal(characterIdFor("Diretor"), undefined);
+  assert.deepEqual(Object.keys(AFTERME_CHARACTERS).sort(), ["ana", "carlos", "julia", "lucas", "marta", "sofia"]);
   assert.equal(avatarStatusFor("trabalhando"), "working");
   assert.equal(avatarStatusFor("aguardando aprovação"), "waiting");
   assert.equal(avatarStatusFor("com erro"), "blocked");
@@ -151,11 +152,19 @@ test("personagens: elenco oficial mapeado pelo primeiro nome", () => {
 });
 
 test("personagens: sem retrato oficial, mostra espaço reservado identificado (nenhuma imagem gerada)", () => {
-  assert.ok(Object.values(AFTERME_CHARACTERS).every((character) => !character.portrait), "nenhum retrato oficial foi entregue ainda");
+  assert.ok(Object.values(AFTERME_CHARACTERS).every((character) => Object.keys(character.assets).length === 0), "nenhum retrato oficial foi entregue ainda");
   const html = renderToStaticMarkup(<CharacterPortrait name="Carlos Comprador" employeeStatus="trabalhando" />);
   assert.match(html, /data-portrait="placeholder"/);
   assert.match(html, /am-avatar--placeholder/);
   assert.match(html, /title="Retrato oficial de Carlos em produção"/);
   assert.match(html, /aria-label="Carlos Comprador, trabalhando"/);
   assert.doesNotMatch(html, /<img/);
+});
+
+test("personagens: poses previstas, sem imagem inventada e figura ausente sem arquivo", async () => {
+  const { CHARACTER_FILES, CharacterFigure, characterAsset, characterAssetPath } = await import("../src/design-system/components/character");
+  assert.deepEqual(Object.keys(CHARACTER_FILES).sort(), ["avatar", "fullBody", "portrait", "waving"]);
+  assert.equal(characterAssetPath("ana", "waving"), "/characters/ana/waving.webp");
+  for (const id of Object.keys(AFTERME_CHARACTERS)) for (const pose of ["avatar", "portrait", "fullBody", "waving"] as const) assert.equal(characterAsset(id, pose), undefined, `${id}/${pose}`);
+  assert.equal(renderToStaticMarkup(<CharacterFigure name="Ana" pose="waving" />), "");
 });

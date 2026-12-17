@@ -223,6 +223,19 @@ Os valores vivem em [`tokens.css`](../../src/design-system/tokens.css); veja a v
 
 ## 7. Personagens: direção de arte (a produzir)
 
+### Como entregar as imagens oficiais
+
+O elenco fica em `src/design-system/components/character.tsx` (`AFTERME_CHARACTERS`): Ana (Financeiro), Lucas (Comercial), Sofia (Atendimento), Carlos (Compras), Júlia (Marketing) e Marta (Fiscal e tributário). Cada personagem aceita quatro poses:
+
+| Pose | Arquivo | Onde aparece |
+|---|---|---|
+| `avatar` | `public/characters/<id>/avatar.webp` (1:1) | sidebar, mensagens, listas |
+| `portrait` | `public/characters/<id>/portrait.webp` (1:1) | painel de contexto, perfil |
+| `fullBody` | `public/characters/<id>/full-body.webp` | contratação |
+| `waving` | `public/characters/<id>/waving.webp` | Nova conversa |
+
+Para ativar: copie o arquivo e registre o caminho em `assets` (por exemplo `assets: { avatar: characterAssetPath("ana", "avatar") }`). Sem arquivo, avatar e retrato mostram um espaço reservado identificado e as figuras simplesmente não aparecem. Nenhuma imagem deve ser gerada ou alterada pelo código.
+
 **Os retratos atuais não atendem à direção** e devem ser substituídos. Eles são fotorrealistas, com fundo preto e luz roxa e amarela. **Nenhuma imagem nova foi gerada nesta etapa.** A vitrine mostra espaços reservados, marcados como "a produzir".
 
 **Briefing para ilustração:**
