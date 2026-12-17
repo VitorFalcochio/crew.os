@@ -1,170 +1,339 @@
 "use client";
 
+/**
+ * Configurações (redesenho de 2026-12-17): uma coluna, seções empilhadas, só o que funciona de verdade.
+ * - Salvar aparece só quando algo mudou.
+ * - Nada de opção que não altera o comportamento: autonomia, política e notificações eram só
+ *   guardadas no navegador e saíram; o que vale hoje aparece como regra, não como interruptor.
+ * - Nada inventado: sem cartão, fatura ou próxima cobrança (não existe cobrança implementada).
+ * `?tab=` (links antigos e redirecionamentos) rola até a seção correspondente.
+ */
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
-import { Bell, Building2, Check, CreditCard, Download, LockKeyhole, Plug, RefreshCw, RotateCcw, Save, Settings2, ShieldCheck, Trash2, UserRound, X } from "lucide-react";
-import { PageHeader } from "@/components/layout/page-header";
-import { Button } from "@/components/ui/button";
+import { Pause, Play, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { Badge } from "@/design-system/components/badge";
+import { Button, buttonClassName } from "@/design-system/components/button";
+import { Checkbox, Field, Input, Select, Textarea } from "@/design-system/components/field";
+import { ChatTopbar } from "@/components/conversation/chat-ui";
 import { useDemo } from "@/features/demo/demo-provider";
+import { chatHref } from "@/features/shell/navigation";
 import { currency } from "@/lib/utils";
-import styles from "./settings.module.css";
+import type { Integration } from "@/types/domain";
+import "@/components/conversation/chat.css";
+import "./settings.css";
 
-type SettingsTab = "geral" | "operacao" | "notificacoes" | "integracoes" | "assinatura";
-const defaultPolicy = "Compras, pagamentos, envios externos e publicações sempre exigem aprovação humana.";
-const tabs: Array<{ id: SettingsTab; label: string; description: string; icon: typeof Building2 }> = [
-  { id: "geral", label: "Geral", description: "Empresa e perfil", icon: Building2 },
-  { id: "operacao", label: "Operação", description: "Autonomia e políticas", icon: ShieldCheck },
-  { id: "notificacoes", label: "Notificações", description: "Alertas e resumos", icon: Bell },
-  { id: "integracoes", label: "Integrações", description: "Apps conectados", icon: Plug },
-  { id: "assinatura", label: "Assinatura", description: "Plano e cobrança", icon: CreditCard },
-];
-
-function tabFromUrl(): SettingsTab {
-  if (typeof window === "undefined") return "geral";
-  const value = new URLSearchParams(window.location.search).get("tab") as SettingsTab | null;
-  return tabs.some((tab) => tab.id === value) ? value! : "geral";
-}
+const SECTION_FOR_TAB: Record<string, string> = {
+  geral: "empresa", operacao: "seguranca", notificacoes: "seguranca", integracoes: "integracoes", rotinas: "rotinas", assinatura: "assinatura",
+};
+const ROLE_LABEL: Record<string, string> = { owner: "Proprietário", admin: "Administrador", manager: "Gestor", member: "Membro" };
+const CONTA_AZUL_ERROR: Record<string, string> = {
+  not_configured: "Revise o Client ID e o Client Secret na Vercel.",
+  invalid_state: "A tentativa expirou ou o domínio mudou. Inicie a conexão novamente.",
+  forbidden: "Sua sessão ou permissão mudou. Entre novamente como administrador.",
+  token_exchange_failed: "O Conta Azul recusou a troca do código. Confira as credenciais e a URL de redirecionamento.",
+  storage_failed: "A autorização foi aceita, mas a Afterme não conseguiu proteger as credenciais. Confira o cofre e o Supabase na Vercel.",
+};
+const PLAN_PRICE = 299;
+const PLAN_INCLUDED = 3;
 
 export default function SettingsPage() {
-  const { account, employees, integrations, backendEnabled, updateOrganization, toggleIntegration, resetLocalMvp } = useDemo();
-  const [activeTab, setActiveTab] = useState<SettingsTab>("geral");
-  const [company, setCompany] = useState({ name: account.organization, industry: "Construção civil", policy: defaultPolicy });
-  const [preferences, setPreferences] = useState({ approvals: true, failures: true, dailySummary: true, autonomy: "supervisionada" });
-  const [saved, setSaved] = useState(false);
-  const [editingCard, setEditingCard] = useState(false);
-  const [syncingContaAzul, setSyncingContaAzul] = useState(false);
-  const [card, setCard] = useState({ number: "•••• •••• •••• 4242", holder: account.name, expiry: "12/29" });
-  const hired = useMemo(() => employees.filter((employee) => employee.hired), [employees]);
-  const included = 3;
-  const additional = Math.max(0, hired.length - included);
-  const extraTotal = hired.slice(included).reduce((total, employee) => total + employee.monthlyPrice, 0);
-  const total = 299 + extraTotal;
+  const { ready, account, employees, backendEnabled, resetLocalMvp } = useDemo();
 
   useEffect(() => {
     const timeout = window.setTimeout(() => {
-      setActiveTab(tabFromUrl());
       const params = new URLSearchParams(window.location.search);
-      const contaAzulStatus = params.get("contaAzul");
-      if (contaAzulStatus === "connected") toast.success("Conta Azul conectado", { description: "A empresa foi identificada e os tokens foram protegidos no cofre da CrewOS." });
-      else if (contaAzulStatus === "denied") toast.warning("Conexão cancelada", { description: "A autorização do Conta Azul não foi concedida." });
-      else if (contaAzulStatus) {
-        const descriptions: Record<string, string> = {
-          not_configured: "Revise o Client ID e o Client Secret na Vercel.",
-          invalid_state: "A tentativa expirou ou o domínio mudou. Inicie a conexão novamente.",
-          forbidden: "Sua sessão ou permissão mudou. Entre novamente como administrador.",
-          token_exchange_failed: "O Conta Azul recusou a troca do código. Confira as credenciais e a URL de redirecionamento.",
-          storage_failed: "A autorização foi aceita, mas a Crew não conseguiu proteger as credenciais. Confira o cofre e o Supabase na Vercel.",
-        };
-        toast.error("Não foi possível conectar o Conta Azul", { description: descriptions[contaAzulStatus] ?? "Revise a configuração e tente novamente." });
+      const contaAzul = params.get("contaAzul");
+      if (contaAzul === "connected") toast.success("Conta Azul conectado", { description: "A empresa foi identificada e os tokens ficaram no servidor." });
+      else if (contaAzul === "denied") toast.warning("Conexão cancelada", { description: "A autorização do Conta Azul não foi concedida." });
+      else if (contaAzul) toast.error("Não foi possível conectar o Conta Azul", { description: CONTA_AZUL_ERROR[contaAzul] ?? "Revise a configuração e tente novamente." });
+      if (contaAzul) {
+        params.delete("contaAzul");
+        const query = params.toString();
+        window.history.replaceState(window.history.state, "", `${window.location.pathname}${query ? `?${query}` : ""}`);
       }
-      if (contaAzulStatus) { params.delete("contaAzul"); const query = params.toString(); window.history.replaceState(null, "", `${window.location.pathname}${query ? `?${query}` : ""}`); }
-      const stored = localStorage.getItem("crewos-company-settings");
-      if (!stored) return;
-      try {
-        const parsed = JSON.parse(stored) as { company: typeof company; preferences: typeof preferences };
-        setCompany(parsed.company); setPreferences(parsed.preferences); setSaved(true);
-      } catch { localStorage.removeItem("crewos-company-settings"); }
+      const section = SECTION_FOR_TAB[params.get("tab") ?? ""];
+      if (section) document.getElementById(section)?.scrollIntoView({ block: "start" });
     }, 0);
     return () => window.clearTimeout(timeout);
-  }, []);
+  }, [ready]);
 
-  function selectTab(tab: SettingsTab) {
-    setActiveTab(tab);
-    window.history.replaceState(null, "", `/configuracoes?tab=${tab}`);
-  }
+  const hired = employees.filter((employee) => employee.hired);
+
+  return (
+    <>
+      <ChatTopbar><h1>Configurações</h1></ChatTopbar>
+      {!ready ? (
+        <div className="am-chat-skeleton" aria-busy="true"><span /><span /><span /><span className="am-sr-only">Carregando</span></div>
+      ) : (
+        <div className="am-settings">
+          <div className="am-settings__inner">
+            <CompanySection />
+
+            <section className="am-settings__section" id="conta" aria-labelledby="conta-title">
+              <h2 id="conta-title">Sua conta</h2>
+              <dl className="am-settings__facts">
+                <div><dt>Nome</dt><dd>{account.name}</dd></div>
+                <div><dt>E-mail</dt><dd>{account.email ?? "Conta local, sem e-mail"}</dd></div>
+                <div><dt>Permissão</dt><dd>{ROLE_LABEL[account.role] ?? account.role}</dd></div>
+              </dl>
+            </section>
+
+            <section className="am-settings__section" id="seguranca" aria-labelledby="seguranca-title">
+              <h2 id="seguranca-title">Segurança e autonomia</h2>
+              <ul className="am-settings__rules">
+                <li>Ações externas (e-mails, compras, pagamentos, publicações) sempre pedem a sua aprovação.</li>
+                <li>Nenhuma tarefa é marcada como concluída sem evidência registrada.</li>
+                {!backendEnabled && <li>Neste ambiente local nada é enviado para fora: as ações são simuladas e aparecem marcadas como tal.</li>}
+              </ul>
+              <p className="am-settings__note">Ajustar a autonomia por funcionário chega com a política única de autonomia (Fase 1). Até lá, as regras acima valem para toda a equipe.</p>
+              {hired.length > 0 && (
+                <p className="am-settings__links">
+                  Permissões e ferramentas de cada funcionário: {hired.map((employee, index) => <span key={employee.id}>{index > 0 && " · "}<Link href={`/equipe/${encodeURIComponent(employee.id)}`}>{employee.name}</Link></span>)}
+                </p>
+              )}
+            </section>
+
+            <IntegrationsSection />
+            <RoutinesSection />
+
+            <section className="am-settings__section" id="assinatura" aria-labelledby="assinatura-title">
+              <h2 id="assinatura-title">Assinatura</h2>
+              <PlanSummary />
+            </section>
+
+            {!backendEnabled && (
+              <section className="am-settings__section am-settings__section--danger" id="ambiente-local" aria-labelledby="local-title">
+                <h2 id="local-title">Ambiente local</h2>
+                <p className="am-settings__note">Apaga todos os dados guardados neste navegador e volta ao cadastro.</p>
+                <div><Button variant="danger" size="sm" onClick={() => { if (window.confirm("Apagar todo o ambiente local e voltar ao cadastro?")) resetLocalMvp(); }}><Trash2 size={14} aria-hidden="true" />Apagar ambiente local</Button></div>
+              </section>
+            )}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+/* ------------------------------------------------------------------ empresa */
+
+function CompanySection() {
+  const { account, updateOrganization } = useDemo();
+  const initial = useMemo(() => ({ name: account.organization, industry: account.industry ?? "" }), [account.organization, account.industry]);
+  const [company, setCompany] = useState(initial);
+  const [saving, setSaving] = useState(false);
+  const dirty = company.name.trim() !== initial.name || company.industry.trim() !== initial.industry;
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
-    try { await updateOrganization({ name: company.name, industry: company.industry }); }
-    catch (error) { toast.error("Não foi possível salvar", { description: error instanceof Error ? error.message : "Tente novamente." }); return; }
-    localStorage.setItem("crewos-company-settings", JSON.stringify({ company, preferences }));
-    setSaved(true);
-    toast.success("Configurações salvas", { description: "As novas regras serão usadas nas próximas execuções." });
+    setSaving(true);
+    try {
+      await updateOrganization({ name: company.name.trim(), industry: company.industry.trim() });
+      toast.success("Empresa atualizada");
+    } catch (error) {
+      toast.error("Não foi possível salvar", { description: error instanceof Error ? error.message : "Tente novamente." });
+    } finally { setSaving(false); }
   }
 
-  function restore() {
-    setCompany({ name: account.organization, industry: "Construção civil", policy: defaultPolicy });
-    setPreferences({ approvals: true, failures: true, dailySummary: true, autonomy: "supervisionada" });
-    setSaved(false); localStorage.removeItem("crewos-company-settings"); toast.success("Configurações restauradas");
-  }
+  return (
+    <form className="am-settings__section" id="empresa" aria-labelledby="empresa-title" onSubmit={save}>
+      <h2 id="empresa-title">Empresa</h2>
+      <div className="am-settings__grid">
+        <Field label="Nome da empresa" required><Input value={company.name} minLength={2} maxLength={160} onChange={(event) => setCompany({ ...company, name: event.target.value })} /></Field>
+        <Field label="Segmento" required hint="Orienta o vocabulário e os exemplos da equipe."><Input value={company.industry} minLength={2} maxLength={120} placeholder="Ex.: construção civil" onChange={(event) => setCompany({ ...company, industry: event.target.value })} /></Field>
+      </div>
+      {dirty && (
+        <div className="am-settings__save" role="status">
+          <span>Alterações não salvas</span>
+          <Button type="button" size="sm" variant="ghost" disabled={saving} onClick={() => setCompany(initial)}>Descartar</Button>
+          <Button type="submit" size="sm" disabled={saving}>{saving ? "Salvando…" : "Salvar"}</Button>
+        </div>
+      )}
+    </form>
+  );
+}
 
-  function updateCard(event: React.FormEvent) { event.preventDefault(); setEditingCard(false); toast.success("Forma de pagamento atualizada"); }
-  function downloadInvoice() {
-    const invoice = ["CREWOS — COMPROVANTE DE ASSINATURA", `Empresa: ${account.organization}`, "Competência: Julho de 2026", `Plano Crew Starter: ${currency(299)}`, `Funcionários adicionais: ${currency(extraTotal)}`, `Total pago: ${currency(total)}`, "Status: Pago"].join("\r\n");
-    const url = URL.createObjectURL(new Blob([invoice], { type: "text/plain;charset=utf-8" }));
-    const anchor = document.createElement("a"); anchor.href = url; anchor.download = "comprovante-crewos-julho-2026.txt"; anchor.click(); URL.revokeObjectURL(url); toast.success("Comprovante baixado");
-  }
+/* ------------------------------------------------------------------ integrações */
+
+/** Provedores com conexão real (OAuth no servidor). No modo local, os demais só mudam uma marcação. */
+const REAL_PROVIDERS = ["google-workspace", "conta-azul"];
+
+function integrationStatus(integration: Integration, simulated: boolean): { tone: "success" | "warning" | "danger" | "neutral" | "info"; label: string } {
+  if (simulated && integration.connected) return { tone: "info", label: "Simulada" };
+  if (integration.status === "requires_reauth" || integration.status === "expired") return { tone: "warning", label: "Precisa reconectar" };
+  if (integration.status === "error") return { tone: "danger", label: "Erro na conexão" };
+  if (integration.connected) return { tone: "success", label: "Conectada" };
+  return { tone: "neutral", label: "Não conectada" };
+}
+
+function IntegrationsSection() {
+  const { integrations, toggleIntegration, backendEnabled } = useDemo();
+  const [syncing, setSyncing] = useState(false);
 
   async function syncContaAzul() {
-    setSyncingContaAzul(true);
+    setSyncing(true);
     try {
       const response = await fetch("/api/integrations/conta-azul/sync", { method: "POST" });
-      const payload = await response.json() as { error?: string; counts?: { customers: number; suppliers: number; receivables: number; payables: number; balances: number } };
+      const payload = await response.json() as { error?: string; counts?: { customers: number; receivables: number; payables: number; balances: number } };
       if (!response.ok || !payload.counts) throw new Error(payload.error ?? "Não foi possível sincronizar o Conta Azul");
       toast.success("Conta Azul sincronizado", { description: `${payload.counts.receivables} a receber, ${payload.counts.payables} a pagar, ${payload.counts.customers} clientes e ${payload.counts.balances} saldos atualizados.` });
       window.setTimeout(() => window.location.reload(), 700);
     } catch (error) {
       toast.error("Falha na sincronização", { description: error instanceof Error ? error.message : "Tente novamente." });
-    } finally {
-      setSyncingContaAzul(false);
-    }
+    } finally { setSyncing(false); }
   }
 
-  const editableTab = activeTab === "geral" || activeTab === "operacao" || activeTab === "notificacoes";
-
-  return <>
-    <PageHeader eyebrow="Configurações" title="Central de configurações" description={`Gerencie a conta, operação e serviços da ${account.organization}.`} />
-    <div className={styles.settingsShell}>
-      <aside className={styles.settingsNav}>
-        <div className={styles.navIdentity}><span>{account.name.split(" ").map((part) => part[0]).join("").slice(0, 2).toUpperCase()}</span><div><strong>{account.name}</strong><small>{account.role === "owner" ? "Administrador" : account.role}</small></div></div>
-        <nav aria-label="Seções de configurações">{tabs.map(({ id, label, description, icon: Icon }) => <button className={activeTab === id ? styles.active : ""} type="button" onClick={() => selectTab(id)} key={id}><Icon size={16} /><span><strong>{label}</strong><small>{description}</small></span></button>)}</nav>
-        <div className={styles.navSecurity}><LockKeyhole size={14} /><span><strong>Ambiente protegido</strong><small>Credenciais criptografadas</small></span></div>
-      </aside>
-
-      <main className={styles.settingsContent}>
-        <header className={styles.contentHeader}><div><span>{tabs.find((tab) => tab.id === activeTab)?.description}</span><h2>{tabs.find((tab) => tab.id === activeTab)?.label}</h2></div>{editableTab && <p className={saved ? styles.saved : ""}>{saved ? "Alterações salvas" : "Pode haver alterações não salvas"}</p>}</header>
-
-        {editableTab && <form onSubmit={save}>
-          {activeTab === "geral" && <div className={styles.panelStack}>
-            <SettingsSection icon={<Building2 size={16} />} title="Dados da empresa" description="Essas informações orientam toda a equipe digital.">
-              <div className="form-grid"><div className="field"><label>Nome da empresa</label><input className="input" required value={company.name} onChange={(event) => { setSaved(false); setCompany({ ...company, name: event.target.value }); }} /></div><div className="field"><label>Segmento</label><input className="input" required value={company.industry} onChange={(event) => { setSaved(false); setCompany({ ...company, industry: event.target.value }); }} /></div></div>
-            </SettingsSection>
-            <SettingsSection icon={<UserRound size={16} />} title="Sua conta" description="Dados do administrador deste ambiente."><div className={styles.accountDetails}><div><small>Nome</small><strong>{account.name}</strong></div><div><small>E-mail</small><strong>{account.email ?? "Conta local"}</strong></div><div><small>Permissão</small><strong>{account.role === "owner" ? "Proprietário" : account.role}</strong></div></div></SettingsSection>
-            {!backendEnabled && <SettingsSection danger icon={<Trash2 size={16} />} title="Ambiente local" description="Reinicie todos os dados deste navegador."><Button variant="danger" type="button" onClick={() => { if (window.confirm("Apagar todo o MVP local e voltar ao cadastro?")) resetLocalMvp(); }}><Trash2 size={14} />Apagar ambiente local</Button></SettingsSection>}
-          </div>}
-
-          {activeTab === "operacao" && <div className={styles.panelStack}>
-            <SettingsSection icon={<ShieldCheck size={16} />} title="Autonomia da equipe" description="Defina como os funcionários digitais podem agir."><div className="field"><label>Modo operacional</label><select className="select" value={preferences.autonomy} onChange={(event) => { setSaved(false); setPreferences({ ...preferences, autonomy: event.target.value }); }}><option value="supervisionada">Supervisionada — aprovar ações sensíveis</option><option value="restrita">Restrita — aprovar toda ação externa</option><option value="ampliada">Ampliada — aprovar apenas movimentações financeiras</option></select><span className="field-hint">A CrewOS nunca permite pagamentos sem autorização explícita.</span></div></SettingsSection>
-            <SettingsSection icon={<Settings2 size={16} />} title="Política geral" description="Regra usada em todas as execuções."><div className="field"><label>Política de aprovação</label><textarea className="textarea" required value={company.policy} onChange={(event) => { setSaved(false); setCompany({ ...company, policy: event.target.value }); }} /></div></SettingsSection>
-          </div>}
-
-          {activeTab === "notificacoes" && <SettingsSection icon={<Bell size={16} />} title="Alertas da CrewOS" description="Escolha quando o sistema deve chamar sua atenção."><div className={styles.switches}><SettingSwitch title="Novas aprovações" description="Quando uma ação aguarda sua decisão" checked={preferences.approvals} onChange={(checked) => { setSaved(false); setPreferences({ ...preferences, approvals: checked }); }} /><SettingSwitch title="Falhas e bloqueios" description="Quando uma execução precisa de ajuda" checked={preferences.failures} onChange={(checked) => { setSaved(false); setPreferences({ ...preferences, failures: checked }); }} /><SettingSwitch title="Resumo diário" description="Relatório do trabalho concluído no dia" checked={preferences.dailySummary} onChange={(checked) => { setSaved(false); setPreferences({ ...preferences, dailySummary: checked }); }} /></div></SettingsSection>}
-
-          <footer className={styles.saveBar}><span>{saved ? "Tudo atualizado" : "Revise e salve suas alterações"}</span><Button type="button" variant="ghost" onClick={restore}><RotateCcw size={14} />Restaurar</Button><Button type="submit"><Save size={14} />Salvar alterações</Button></footer>
-        </form>}
-
-        {activeTab === "integracoes" && <div className={styles.panelStack}>
-          <div className={styles.integrationNotice}><span><LockKeyhole size={15} /></span><div><strong>Conexões protegidas</strong><p>{backendEnabled ? "Tokens permanecem no Integration Engine e nunca chegam ao navegador." : "Credenciais criptografadas no servidor local e isoladas do navegador."}</p></div></div>
-          <section className={styles.integrationGrid}>{integrations.map((integration) => <article className={styles.integrationCard} key={integration.provider ?? integration.id}><span className={styles.integrationLogo}>{integration.initials}</span><div><h3>{integration.name}</h3><p>{integration.description}</p><small>{integration.status === "requires_reauth" ? integration.healthMessage ?? "Reconexão necessária" : integration.connected ? integration.provider === "google-workspace" ? "Conectado · disponível no Workspace" : integration.lastSyncAt ? `Sincronizado em ${new Date(integration.lastSyncAt).toLocaleString("pt-BR")}` : "Conectado" : "Não conectado"}</small></div><div className={styles.integrationActions}>{integration.provider === "conta-azul" && integration.connected && <button className={styles.syncButton} type="button" disabled={syncingContaAzul} onClick={syncContaAzul}><RefreshCw size={13} className={syncingContaAzul ? styles.spinning : ""} />{syncingContaAzul ? "Sincronizando" : "Sincronizar"}</button>}<button className={`toggle ${integration.connected ? "on" : ""}`} onClick={() => toggleIntegration(integration.id)} aria-label={`${integration.connected ? "Desconectar" : integration.status === "requires_reauth" ? "Reconectar" : "Conectar"} ${integration.name}`}><span /></button></div></article>)}</section>
-        </div>}
-
-        {activeTab === "assinatura" && <div className={styles.billingStack}>
-          <section className={styles.planHero}><div><span><i /> Plano ativo</span><h2>Crew Starter</h2><p>Até 3 funcionários digitais incluídos.</p></div><div className={styles.planAmount}><strong>{currency(total)}</strong><small>por mês</small><Link href="/store">Ajustar equipe</Link></div></section>
-          <div className={styles.billingGrid}><section className={styles.billingCard}><header><div><p>RESUMO DA COBRANÇA</p><h3>Composição mensal</h3></div></header><div className={styles.billRow}><span>Plano Crew Starter</span><strong>{currency(299)}</strong></div><div className={styles.billRow}><span>{additional} funcionário(s) adicional(is)</span><strong>{currency(extraTotal)}</strong></div><div className={`${styles.billRow} ${styles.total}`}><span>Total mensal</span><strong>{currency(total)}</strong></div></section>
-            <section className={styles.billingCard}><header><span><CreditCard size={16} /></span><div><p>FORMA DE PAGAMENTO</p><h3>Próxima cobrança em 18/08/2026</h3></div></header>{editingCard ? <form onSubmit={updateCard} className={styles.paymentForm}><div className="field"><label>Número do cartão</label><input className="input" required value={card.number} onChange={(event) => setCard({ ...card, number: event.target.value })} /></div><div className="field"><label>Nome no cartão</label><input className="input" required value={card.holder} onChange={(event) => setCard({ ...card, holder: event.target.value })} /></div><div className="field"><label>Validade</label><input className="input" required value={card.expiry} onChange={(event) => setCard({ ...card, expiry: event.target.value })} /></div><div><Button type="button" variant="ghost" size="sm" onClick={() => setEditingCard(false)}><X size={13} />Cancelar</Button><Button type="submit" size="sm"><Save size={13} />Salvar</Button></div></form> : <div className={styles.paymentSummary}><CreditCard size={20} /><div><strong>Visa final {card.number.slice(-4)}</strong><small>{card.holder} · {card.expiry}</small></div><Button variant="ghost" size="sm" onClick={() => setEditingCard(true)}>Editar</Button></div>}</section></div>
-          <section className={styles.membersCard}><header><div><p>EQUIPE NA ASSINATURA</p><h3>{hired.length} funcionários ativos</h3></div><span>{included} incluídos no plano</span></header><div>{hired.map((employee, index) => <article key={employee.id}><span>{employee.initials}</span><div><strong>{employee.name}</strong><small>{employee.role}</small></div><p>{index < included ? "Incluído" : currency(employee.monthlyPrice)}</p><i><Check size={11} /> Ativo</i></article>)}</div></section>
-          <section className={styles.invoice}><div><strong>Julho de 2026</strong><small>Crew Starter + adicionais · Pago</small></div><Button variant="ghost" size="sm" onClick={downloadInvoice}><Download size={13} />Baixar comprovante</Button></section>
-        </div>}
-      </main>
-    </div>
-  </>;
+  return (
+    <section className="am-settings__section" id="integracoes" aria-labelledby="integracoes-title">
+      <h2 id="integracoes-title">Integrações</h2>
+      {!backendEnabled && <p className="am-settings__note">Neste ambiente local só Google Workspace e Conta Azul conectam de verdade. As demais podem ser simuladas para testar a interface e aparecem como “Simulada”.</p>}
+      <ul className="am-settings__rows">
+        {integrations.map((integration) => {
+          const simulated = !backendEnabled && !REAL_PROVIDERS.includes(integration.provider ?? "");
+          const status = integrationStatus(integration, simulated);
+          const needsReauth = status.label === "Precisa reconectar";
+          const detail = needsReauth ? integration.healthMessage ?? integration.description
+            : integration.connected && integration.lastSyncAt ? `Sincronizada em ${new Date(integration.lastSyncAt).toLocaleString("pt-BR")}` : integration.description;
+          return (
+            <li key={integration.provider ?? integration.id} className="am-settings__row">
+              <span className="am-settings__mark" aria-hidden="true">{integration.initials}</span>
+              <div className="am-settings__row-text"><strong>{integration.name}</strong><span>{detail}</span></div>
+              <Badge tone={status.tone}>{status.label}</Badge>
+              <div className="am-settings__row-actions">
+                {integration.provider === "conta-azul" && integration.connected && (
+                  <Button size="sm" variant="ghost" disabled={syncing} onClick={() => void syncContaAzul()}><RefreshCw size={13} aria-hidden="true" className={syncing ? "am-settings__spin" : undefined} />{syncing ? "Sincronizando" : "Sincronizar"}</Button>
+                )}
+                {(() => {
+                  const label = integration.connected && !needsReauth ? (simulated ? "Desfazer" : "Desconectar") : needsReauth ? "Reconectar" : simulated ? "Simular" : "Conectar";
+                  return <Button size="sm" variant={integration.connected && !needsReauth ? "secondary" : "primary"} onClick={() => toggleIntegration(integration.id)} aria-label={`${label} ${integration.name}`}>{label}</Button>;
+                })()}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
 }
 
-function SettingsSection({ icon, title, description, danger, children }: { icon: React.ReactNode; title: string; description: string; danger?: boolean; children: React.ReactNode }) {
-  return <section className={`${styles.sectionCard} ${danger ? styles.danger : ""}`}><header><span>{icon}</span><div><h3>{title}</h3><p>{description}</p></div></header><div className={styles.sectionBody}>{children}</div></section>;
+/* ------------------------------------------------------------------ rotinas */
+
+interface Routine { id: string; employeeId: string; title: string; description: string; cadenceMinutes: number; nextRunAt: string; active: boolean }
+const CADENCE: Record<number, string> = { 60: "A cada hora", 1440: "Diariamente", 10080: "Semanalmente", 43200: "Mensalmente" };
+
+function RoutinesSection() {
+  const { employees, backendEnabled } = useDemo();
+  const hired = employees.filter((employee) => employee.hired);
+  const [routines, setRoutines] = useState<Routine[]>();
+  const [loadError, setLoadError] = useState<string>();
+  const [showForm, setShowForm] = useState(false);
+  const [form, setForm] = useState({ employeeId: hired[0]?.id ?? "", title: "", description: "", cadenceMinutes: 1440, requiresApproval: true });
+
+  useEffect(() => {
+    if (!backendEnabled) return;
+    void fetch("/api/recurring", { cache: "no-store" }).then(async (response) => {
+      if (!response.ok) throw new Error(((await response.json().catch(() => ({}))) as { error?: string }).error ?? "Erro ao carregar");
+      const payload = await response.json() as { data: Record<string, unknown>[] };
+      setRoutines(payload.data.map((row) => ({
+        id: String(row.id), employeeId: String(row.employee_id), title: String(row.title), description: String(row.description),
+        cadenceMinutes: Number(row.cadence_minutes), active: Boolean(row.active),
+        nextRunAt: new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(new Date(String(row.next_run_at))),
+      })));
+    }).catch((error: Error) => setLoadError(error.message));
+  }, [backendEnabled]);
+
+  async function create(event: React.FormEvent) {
+    event.preventDefault();
+    const response = await fetch("/api/recurring", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...form, employeeId: form.employeeId || hired[0]?.id, priority: "media", timezone: "America/Sao_Paulo" }) });
+    if (!response.ok) { toast.error("Não foi possível criar a rotina", { description: ((await response.json().catch(() => ({}))) as { error?: string }).error }); return; }
+    const { data } = await response.json() as { data: { id: string } };
+    setRoutines((current) => [...(current ?? []), { id: data.id, ...form, employeeId: form.employeeId || hired[0]?.id || "", nextRunAt: "Na próxima janela", active: true }]);
+    setShowForm(false);
+    setForm((current) => ({ ...current, title: "", description: "" }));
+    toast.success("Rotina criada", { description: "A primeira execução foi agendada." });
+  }
+
+  async function toggle(routine: Routine) {
+    const response = await fetch(`/api/recurring/${routine.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ active: !routine.active }) });
+    if (!response.ok) { toast.error("Não foi possível alterar a rotina"); return; }
+    setRoutines((current) => current?.map((item) => item.id === routine.id ? { ...item, active: !routine.active } : item));
+  }
+
+  async function remove(routine: Routine) {
+    if (!window.confirm(`Excluir a rotina “${routine.title}”?`)) return;
+    const response = await fetch(`/api/recurring/${routine.id}`, { method: "DELETE" });
+    if (!response.ok) { toast.error("Não foi possível excluir a rotina"); return; }
+    setRoutines((current) => current?.filter((item) => item.id !== routine.id));
+  }
+
+  return (
+    <section className="am-settings__section" id="rotinas" aria-labelledby="rotinas-title">
+      <div className="am-settings__head">
+        <h2 id="rotinas-title">Rotinas</h2>
+        {backendEnabled && hired.length > 0 && !showForm && <Button size="sm" variant="secondary" onClick={() => setShowForm(true)}><Plus size={13} aria-hidden="true" />Nova rotina</Button>}
+      </div>
+      {!backendEnabled ? (
+        <p className="am-settings__note">Rotinas automáticas rodam só no modo conectado. Neste ambiente local nada é agendado.</p>
+      ) : loadError ? (
+        <p className="am-settings__note" role="alert">Não foi possível carregar as rotinas: {loadError}</p>
+      ) : !routines ? (
+        <p className="am-settings__note" role="status">Carregando rotinas…</p>
+      ) : (
+        <>
+          {showForm && (
+            <form className="am-settings__form" onSubmit={create}>
+              <div className="am-settings__grid">
+                <Field label="Responsável"><Select value={form.employeeId} onChange={(event) => setForm({ ...form, employeeId: event.target.value })}>{hired.map((employee) => <option key={employee.id} value={employee.id}>{employee.name}</option>)}</Select></Field>
+                <Field label="Frequência"><Select value={form.cadenceMinutes} onChange={(event) => setForm({ ...form, cadenceMinutes: Number(event.target.value) })}>{Object.entries(CADENCE).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</Select></Field>
+              </div>
+              <Field label="Título" required><Input minLength={4} maxLength={160} value={form.title} placeholder="Ex.: Revisar pagamentos vencidos" onChange={(event) => setForm({ ...form, title: event.target.value })} /></Field>
+              <Field label="Instruções" required><Textarea minLength={10} rows={3} value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></Field>
+              <Checkbox label="Pedir minha aprovação para ações sensíveis" checked={form.requiresApproval} onChange={(event) => setForm({ ...form, requiresApproval: event.target.checked })} />
+              <div className="am-settings__save"><Button type="button" size="sm" variant="ghost" onClick={() => setShowForm(false)}>Cancelar</Button><Button type="submit" size="sm">Criar rotina</Button></div>
+            </form>
+          )}
+          {routines.length === 0 && !showForm ? <p className="am-settings__note">Nenhuma rotina configurada.</p> : (
+            <ul className="am-settings__rows">
+              {routines.map((routine) => {
+                const employee = employees.find((item) => item.id === routine.employeeId);
+                return (
+                  <li key={routine.id} className="am-settings__row" data-paused={!routine.active || undefined}>
+                    <div className="am-settings__row-text am-settings__row-text--wide">
+                      <strong>{routine.title}</strong>
+                      <span>{[employee?.name, CADENCE[routine.cadenceMinutes] ?? `A cada ${routine.cadenceMinutes} min`, routine.active ? `próxima: ${routine.nextRunAt}` : "pausada"].filter(Boolean).join(" · ")}</span>
+                    </div>
+                    <div className="am-settings__row-actions">
+                      <Button size="sm" variant="ghost" onClick={() => void toggle(routine)}>{routine.active ? <Pause size={13} aria-hidden="true" /> : <Play size={13} aria-hidden="true" />}{routine.active ? "Pausar" : "Reativar"}</Button>
+                      <Button size="sm" variant="ghost" onClick={() => void remove(routine)} aria-label={`Excluir ${routine.title}`}><Trash2 size={13} aria-hidden="true" />Excluir</Button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </>
+      )}
+    </section>
+  );
 }
 
-function SettingSwitch({ title, description, checked, onChange }: { title: string; description: string; checked: boolean; onChange: (checked: boolean) => void }) {
-  return <label><span><strong>{title}</strong><small>{description}</small></span><input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} /></label>;
+/* ------------------------------------------------------------------ assinatura */
+
+function PlanSummary() {
+  const { employees } = useDemo();
+  const hired = employees.filter((employee) => employee.hired);
+  const extras = hired.slice(PLAN_INCLUDED);
+  const total = PLAN_PRICE + extras.reduce((sum, employee) => sum + employee.monthlyPrice, 0);
+  return (
+    <>
+      <dl className="am-settings__facts">
+        <div><dt>Plano</dt><dd>Crew Starter · {currency(PLAN_PRICE)}/mês, até {PLAN_INCLUDED} funcionários</dd></div>
+        <div><dt>Equipe</dt><dd>{hired.length === 0 ? "Nenhum funcionário contratado" : hired.map((employee, index) => <span key={employee.id}>{index > 0 && ", "}<Link href={chatHref(employee)}>{employee.name}</Link>{index >= PLAN_INCLUDED && ` (+${currency(employee.monthlyPrice)})`}</span>)}</dd></div>
+        <div><dt>Valor mensal</dt><dd>{currency(total)}</dd></div>
+      </dl>
+      <p className="am-settings__note">A cobrança ainda não está ativa: nenhum valor é cobrado e não há forma de pagamento cadastrada.</p>
+      <div><Link href="/catalogo" className={buttonClassName({ size: "sm", variant: "secondary" })}>Ajustar equipe</Link></div>
+    </>
+  );
 }

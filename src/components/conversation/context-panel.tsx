@@ -79,7 +79,7 @@ export function ContextPanel({ employee, tasks, activities, onClose }: { employe
         {workspace && <Link href={workspace}>Área de trabalho · {employee.department} <ArrowUpRight size={13} aria-hidden="true" /></Link>}
         <Link href={`/equipe/${encodeURIComponent(employee.id)}`}>Perfil completo, memória e ferramentas <ArrowUpRight size={13} aria-hidden="true" /></Link>
         <Link href="/configuracoes?tab=operacao">Autonomia e permissões <ArrowUpRight size={13} aria-hidden="true" /></Link>
-        <Link href="/rotinas">Rotinas <ArrowUpRight size={13} aria-hidden="true" /></Link>
+        <Link href="/configuracoes?tab=rotinas">Rotinas <ArrowUpRight size={13} aria-hidden="true" /></Link>
       </section>
     </aside>
   );

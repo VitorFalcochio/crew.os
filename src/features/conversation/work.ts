@@ -23,8 +23,8 @@ export function employeeWorkBlocks(employeeId: string, tasks: Task[], approvals:
     risk: approval.risk,
     status: approval.status,
     amount: approval.amount,
-    // E-mails externos têm rascunho, destinatário e envio próprios: decide-se na tela de aprovações.
-    reviewHref: approval.externalActionId ? "/aprovacoes" : undefined,
+    // E-mails externos têm rascunho, destinatário e envio próprios: decide-se na Central de pendências.
+    reviewHref: approval.externalActionId ? `/pendencias?revisar=${encodeURIComponent(approval.id)}` : undefined,
   }));
 
   const taskBlocks: MessageBlock[] = active.slice(0, 5).map((task) => ({
@@ -43,7 +43,7 @@ export function employeeWorkBlocks(employeeId: string, tasks: Task[], approvals:
  * AIUI I1 (docs/architecture/INTERACTIVE_UI.md): os mesmos blocos, como partes validadas.
  * Cada parte tem id estável (`approval:<id>`, `task:<id>`), então a lista atualiza no lugar.
  * Um bloco que não passa no contrato não some em silêncio nem quebra a conversa:
- * vira `unavailable`, com o caminho para decidir na tela própria.
+ * vira `unavailable`, com o caminho para a Central de pendências.
  */
 export function employeeWorkParts(employeeId: string, tasks: Task[], approvals: Approval[]): MessagePart[] {
   return employeeWorkBlocks(employeeId, tasks, approvals).map(workPart);
@@ -55,8 +55,8 @@ function workPart(block: MessageBlock): MessagePart {
   const parsed = partSchema.safeParse({ id, state: "ready", block });
   if (parsed.success) return parsed.data;
   return isApproval
-    ? { id, state: "unavailable", kind: "approval", reason: "Não foi possível mostrar esta aprovação na conversa. Decida pela tela de Aprovações.", href: "/aprovacoes" }
-    : { id, state: "unavailable", kind: block.kind, reason: "Não foi possível mostrar esta tarefa na conversa. Acompanhe pela tela de Delegações.", href: "/delegacoes" };
+    ? { id, state: "unavailable", kind: "approval", reason: "Não foi possível mostrar esta aprovação na conversa. Decida pela Central de pendências.", href: "/pendencias" }
+    : { id, state: "unavailable", kind: block.kind, reason: "Não foi possível mostrar esta tarefa na conversa. Veja a Central de pendências.", href: "/pendencias" };
 }
 
 /** Anexos na conversa: só onde há processamento real de documentos hoje. */

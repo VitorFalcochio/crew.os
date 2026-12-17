@@ -75,7 +75,7 @@ Legenda do destino: **Página** (continua como página), **Painel** (abre ao lad
 | `/integracoes`, `/assinatura`, `/autonomia` | Redirecionamentos | **Config.** | Já redirecionam; mantidos | — |
 | `/painel/lista-de-espera` | Admin da plataforma | **Página** (admin) | Fora da navegação principal; acesso por Configurações para admins | — |
 
-Nenhuma rota é removida em nenhuma etapa deste plano; páginas que deixam a navegação continuam acessíveis por link contextual e por URL.
+Nenhuma rota é removida em nenhuma etapa deste plano; páginas que deixam a navegação continuam acessíveis por link contextual e por URL. **Atualizado em 2026-12-17:** a limpeza aprovada pelo gestor removeu ou redirecionou parte delas; ver a [seção 12](#12-limpeza-de-páginas-e-nova-configurações-2026-12-17).
 
 ## 6. Mensagens com resultados estruturados
 
@@ -184,3 +184,41 @@ Todas as demais rotas continuam acessíveis: departamentos pelo painel de contex
 - **Páginas legadas** abertas pelo painel ou por "Mais" ainda têm o visual anterior; a aba "Visão geral" do perfil ainda mostra números de demonstração e Configurações ainda cita "CrewOS".
 - **Imagens oficiais:** só a Ana está ligada (avatar, retrato, corpo inteiro e aceno). Os outros cinco personagens seguem com espaço reservado até a entrega.
 
+
+## 12. Limpeza de páginas e nova Configurações (2026-12-17)
+
+Decisão do gestor, que substitui a regra "nenhuma rota é removida" das seções 5 e 11 e antecipa a etapa G. Branch `afterme/limpeza-paginas`.
+
+### Removidas de vez (404)
+
+| Rota | Para onde foi o que ela fazia |
+|---|---|
+| `/aprovacoes` | Decidir: Central de pendências e conversa. A **revisão de e-mail externo** (destinatário, assunto e mensagem editáveis, "Aprovar e enviar", nova tentativa, comprovante do Gmail) virou `ExternalEmailReview`, aberta dentro do item da Central; `?revisar=<id>` já abre a certa. E-mails aprovados que falharam ou estão sendo enviados também aparecem na Central. O histórico de aprovações resolvidas deixou de ter tela. |
+| `/atividades` | Atividades de cada funcionário no painel de contexto da conversa. A trilha global deixou de ter tela. |
+| `/delegacoes` | Delegar pela conversa (modo "Delegar"). "Nova delegação" do cabeçalho abre `/chat?delegar=1`. A lista completa de tarefas deixou de ter tela; tarefas ativas aparecem na conversa e no painel, falhas na Central. |
+
+### Viraram redirecionamentos
+
+| Rota | Destino |
+|---|---|
+| `/diretor`, `/briefing` | `/chat` (só dados de exemplo; voltam quando forem reais) |
+| `/compras`, `/atendimento`, `/comercial` | `/chat/carlos`, `/chat/sofia`, `/chat/lucas` |
+| `/rotinas` | `/configuracoes?tab=rotinas` |
+| `/equipe` | `/chat` (a equipe está na barra lateral; `/equipe/[id]` continua) |
+| `/autonomia` | `/configuracoes?tab=operacao` (antes ia para `/equipe`) |
+
+O menu "Mais" ficou com Workspace e Lista de espera (admin). A lógica testada que só as páginas usavam (`features/crew/director.ts`, `features/crew/intelligence.ts`, `features/customer-operations`, `features/procurement`) e as APIs continuam; só a interface saiu. CSS morto das páginas removidas foi apagado de `globals.css` e `product-theme.css`.
+
+### Configurações
+
+Uma coluna, seções separadas por linha, layout imersivo como a Central. Só o que funciona de verdade:
+
+- **Empresa:** nome e segmento reais (`updateOrganization`; o segmento vem da organização, não mais "Construção civil" fixo). "Salvar" e "Descartar" só aparecem quando algo mudou.
+- **Sua conta:** nome, e-mail e permissão.
+- **Segurança e autonomia:** as regras que valem hoje, como texto. Saíram o seletor de autonomia, a política e as notificações, que só eram guardados no navegador e não mudavam nada; autonomia ajustável chega com a política única (TD-10, Fase 1).
+- **Integrações:** estado real e conectar/desconectar/reconectar. No modo local, as que não têm conexão real aparecem como "Simulada". Saiu o aviso "Credenciais criptografadas".
+- **Rotinas:** a antiga página, ligada a `/api/recurring` no modo conectado. No modo local diz que nada é agendado (antes mostrava três rotinas de exemplo, de funcionários não contratados).
+- **Assinatura:** plano e composição calculados da equipe contratada. Saíram o cartão "Visa 4242", a fatura "Paga" e a próxima cobrança, que eram inventados: a cobrança ainda não está ativa.
+- **Ambiente local:** apagar os dados do navegador (só no modo local).
+
+`?tab=` dos links antigos rola até a seção. Correção no design system: o botão `danger` no tema escuro do produto tinha contraste insuficiente.

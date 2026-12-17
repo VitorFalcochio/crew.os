@@ -7,7 +7,8 @@
  */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { execSync } from "node:child_process";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, sep } from "node:path";
 import vm from "node:vm";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -76,7 +77,7 @@ function effectiveRoute(route: string) {
 
 test("navegação: toda página do painel continua acessível (menu, Mais, painel do funcionário ou conversa)", () => {
   const routes = appRoutes();
-  assert.ok(routes.length >= 21, `rotas encontradas: ${routes.join(", ")}`);
+  assert.ok(routes.length >= 18, `rotas encontradas: ${routes.join(", ")}`);
   for (const route of routes) {
     const effective = effectiveRoute(route);
     const reachable = effective.startsWith("/chat/") || Boolean(activeRoute(effective));
@@ -84,19 +85,34 @@ test("navegação: toda página do painel continua acessível (menu, Mais, paine
   }
 });
 
-test("navegação: nenhum destino anterior foi removido; ocultos são só os aprovados", () => {
-  const previous = ["/central", "/workspace", "/diretor", "/equipe", "/financeiro", "/compras", "/atendimento", "/comercial", "/delegacoes", "/rotinas", "/aprovacoes", "/atividades", "/briefing", "/painel/lista-de-espera", "/store", "/configuracoes"];
-  for (const href of previous) {
-    const route = appRoutes().find((item) => item === href);
-    assert.ok(route, `página removida: ${href}`);
-    assert.ok(activeRoute(effectiveRoute(route)), `sem acesso: ${href}`);
+test("navegação: limpeza aprovada — removidas dão 404, as demais redirecionam ou continuam", () => {
+  const routes = appRoutes();
+  // Decisão do gestor (2026-12-17): Aprovações, Atividades e Delegações saem de vez.
+  for (const gone of ["/aprovacoes", "/atividades", "/delegacoes"]) {
+    assert.ok(!routes.includes(gone), `ainda existe: ${gone}`);
+    assert.ok(!shellRoutes.some((item) => item.href === gone));
   }
-  assert.equal(effectiveRoute("/central"), "/chat", "a antiga visão geral leva ao Chat First");
-  assert.equal(effectiveRoute("/store"), "/catalogo");
+  // As demais viram redirecionamentos para a conversa ou para Configurações.
+  const redirects: Record<string, string> = {
+    "/diretor": "/chat", "/briefing": "/chat", "/equipe": "/chat",
+    "/compras": "/chat/carlos", "/atendimento": "/chat/sofia", "/comercial": "/chat/lucas", "/rotinas": "/configuracoes",
+    "/central": "/chat", "/store": "/catalogo",
+  };
+  for (const [from, to] of Object.entries(redirects)) assert.equal(effectiveRoute(from), to, `${from} → ${to}`);
+  for (const kept of ["/workspace", "/financeiro", "/painel/lista-de-espera", "/configuracoes", "/pendencias", "/catalogo", "/equipe/[id]"]) {
+    assert.ok(routes.includes(kept), `página removida sem decisão: ${kept}`);
+  }
   assert.equal(new Set(shellRoutes.map((item) => item.href)).size, shellRoutes.length, "sem rotas duplicadas");
-  assert.deepEqual(shellRoutesIn("oculta").map((item) => item.href), ["/diretor", "/briefing"], "decisão aprovada: só Diretor e Briefing fora da navegação");
-  assert.deepEqual(shellRoutesIn("contexto").map((item) => item.href).sort(), Object.values(DEPARTMENT_WORKSPACE).sort(), "departamentos abrem pelo painel do funcionário");
   assert.deepEqual(shellRoutesIn("principal").map((item) => item.href), ["/chat", "/pendencias", "/catalogo", "/configuracoes"]);
+  assert.deepEqual(shellRoutesIn("mais").map((item) => item.href), ["/workspace", "/painel/lista-de-espera"]);
+  assert.deepEqual(shellRoutesIn("contexto").map((item) => item.href).sort(), Object.values(DEPARTMENT_WORKSPACE).sort(), "departamentos abrem pelo painel do funcionário");
+  assert.deepEqual(Object.values(DEPARTMENT_WORKSPACE), ["/financeiro"]);
+  // Nenhum link do produto aponta para uma página removida.
+  const sources = execSync("git ls-files src", { encoding: "utf8" }).split("\n").filter((file) => /\.(tsx?|css)$/.test(file) && existsSync(file));
+  for (const file of sources) {
+    const text = readFileSync(file, "utf8");
+    assert.doesNotMatch(text, /href[=:]\s*[{"`'][^"`']*\/(aprovacoes|atividades|delegacoes)\b/, `link para página removida em ${file}`);
+  }
 });
 
 test("navegação: rota ativa, conversa por funcionário, trilha e título", () => {
@@ -109,11 +125,11 @@ test("navegação: rota ativa, conversa por funcionário, trilha e título", () 
   assert.equal(findEmployeeBySlug(team, "carlos")?.id, "uuid-2");
   assert.equal(findEmployeeBySlug(team, "uuid-1")?.name, "Ana", "links antigos por id continuam valendo");
   assert.equal(findEmployeeBySlug(team, "marta"), undefined);
-  assert.ok(isImmersiveRoute("/chat") && isImmersiveRoute("/chat/ana") && isImmersiveRoute("/pendencias"));
+  assert.ok(isImmersiveRoute("/chat") && isImmersiveRoute("/chat/ana") && isImmersiveRoute("/pendencias") && isImmersiveRoute("/configuracoes"));
   assert.ok(!isImmersiveRoute("/financeiro"));
-  assert.deepEqual(shellBreadcrumbs("/aprovacoes", { organization: "Empresa X" }), [{ label: "Empresa X", href: "/chat" }, { label: "Aprovações" }]);
-  assert.deepEqual(shellBreadcrumbs("/equipe/ana-1", { organization: "Empresa X", employeeName: (id) => id === "ana-1" ? "Ana" : undefined }), [{ label: "Empresa X", href: "/chat" }, { label: "Minha equipe", href: "/equipe" }, { label: "Ana" }]);
-  assert.equal(shellBreadcrumbs("/equipe/desconhecido", { organization: "Empresa X" })[2].label, "Funcionário");
+  assert.deepEqual(shellBreadcrumbs("/workspace", { organization: "Empresa X" }), [{ label: "Empresa X", href: "/chat" }, { label: "Workspace" }]);
+  assert.deepEqual(shellBreadcrumbs("/equipe/ana-1", { organization: "Empresa X", employeeName: (id) => id === "ana-1" ? "Ana" : undefined }), [{ label: "Empresa X", href: "/chat" }, { label: "Ana" }, { label: "Perfil" }]);
+  assert.equal(shellBreadcrumbs("/equipe/desconhecido", { organization: "Empresa X" })[1].label, "Funcionário");
   assert.equal(shellDocumentTitle("/financeiro"), "Financeiro · Afterme");
   assert.equal(shellDocumentTitle("/chat"), "Nova conversa · Afterme");
   assert.equal(shellDocumentTitle("/chat/ana", { employeeName: (slug) => findEmployeeBySlug(team, slug)?.name }), "Ana · Afterme");

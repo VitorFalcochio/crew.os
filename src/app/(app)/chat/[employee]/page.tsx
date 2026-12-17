@@ -15,6 +15,7 @@ import { useDemo } from "@/features/demo/demo-provider";
 import { takeOutgoingMessage, type ChatIntent } from "@/features/conversation/chat-store";
 import { attachmentSupport, employeeWorkParts } from "@/features/conversation/work";
 import { chatSuggestionsFor, useEmployeeChat } from "@/features/conversation/use-employee-chat";
+import { useIntentFromUrl } from "@/features/conversation/use-intent-from-url";
 import { findEmployeeBySlug } from "@/features/shell/navigation";
 import type { Employee } from "@/types/domain";
 import "@/components/conversation/conversation.css";
@@ -53,6 +54,7 @@ function Conversation({ employee }: { employee: Employee }) {
   const { backendEnabled, tasks, approvals, activities, delegateTask, resolveApproval, runAnaAnalysis, processFinancialDocuments } = useDemo();
   const { messages, loaded, replying, send, append } = useEmployeeChat(employee);
   const [intent, setIntent] = useState<ChatIntent>("ask");
+  useIntentFromUrl(setIntent);
   const [contextOpen, setContextOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
   const threadRef = useRef<HTMLOListElement>(null);

@@ -10,7 +10,7 @@ import { buttonClassName } from "@/design-system/components/button";
 import { CharacterPortrait } from "@/design-system/components/character";
 import { AftermeMark } from "@/design-system/components/identity";
 import { useDemo } from "@/features/demo/demo-provider";
-import { shellBreadcrumbs } from "@/features/shell/navigation";
+import { chatHref, shellBreadcrumbs } from "@/features/shell/navigation";
 import { usePopover } from "./use-popover";
 
 const ACTIVE_TASK = ["executando", "planejando", "aguardando aprovação"];
@@ -34,7 +34,7 @@ export function ShellHeader({ onOpenMenu, menuOpen }: { onOpenMenu: () => void; 
         {ready && !backendEnabled && <Badge tone="warning" dot className="am-shell-header__mode" title="Dados locais de validação; nenhuma ação externa é executada">Modo local · simulado</Badge>}
         <GlobalSearch />
         <Notifications />
-        <Link href="/delegacoes?nova=1" className={buttonClassName({ size: "sm", className: "am-shell-header__cta" })} aria-label="Nova delegação">
+        <Link href="/chat?delegar=1" className={buttonClassName({ size: "sm", className: "am-shell-header__cta" })} aria-label="Nova delegação">
           <Plus size={15} aria-hidden="true" /><span className="am-shell-header__cta-text">Nova delegação</span>
         </Link>
       </div>
@@ -44,6 +44,7 @@ export function ShellHeader({ onOpenMenu, menuOpen }: { onOpenMenu: () => void; 
 
 function GlobalSearch() {
   const { employees, tasks, integrations, ready } = useDemo();
+  const taskHref = (employeeId: string) => { const employee = employees.find((item) => item.id === employeeId); return employee ? chatHref(employee) : "/pendencias"; };
   const { open, toggle, close: closePopover, triggerRef, panelRef } = usePopover();
   const [query, setQuery] = useState("");
   const normalized = query.trim().toLocaleLowerCase("pt-BR");
@@ -70,8 +71,8 @@ function GlobalSearch() {
             {!normalized ? <p className="am-shell-popover__empty">Digite para buscar em toda a empresa.</p>
               : count === 0 ? <p className="am-shell-popover__empty">Nenhum resultado para “{query}”.</p>
                 : <ul className="am-shell-popover__list">
-                  {results?.employees.map((employee) => <li key={employee.id}><Link href={`/equipe/${employee.id}`} onClick={close}><CharacterPortrait name={employee.name} size="xs" /><span><strong>{employee.name}</strong><small>{employee.role}</small></span></Link></li>)}
-                  {results?.tasks.map((task) => <li key={task.id}><Link href="/delegacoes" onClick={close}><Clock3 size={15} aria-hidden="true" /><span><strong>{task.title}</strong><small>{task.status}</small></span></Link></li>)}
+                  {results?.employees.map((employee) => <li key={employee.id}><Link href={employee.hired ? chatHref(employee) : `/equipe/${employee.id}`} onClick={close}><CharacterPortrait name={employee.name} size="xs" /><span><strong>{employee.name}</strong><small>{employee.role}</small></span></Link></li>)}
+                  {results?.tasks.map((task) => <li key={task.id}><Link href={taskHref(task.employeeId)} onClick={close}><Clock3 size={15} aria-hidden="true" /><span><strong>{task.title}</strong><small>{task.status}</small></span></Link></li>)}
                   {results?.integrations.map((integration) => <li key={integration.id}><Link href="/configuracoes?tab=integracoes" onClick={close}><span className="am-shell-search__mark" aria-hidden="true">{integration.initials}</span><span><strong>{integration.name}</strong><small>{integration.connected ? "Conectada" : "Disponível"}</small></span></Link></li>)}
                 </ul>}
           </div>
@@ -82,8 +83,9 @@ function GlobalSearch() {
 }
 
 function Notifications() {
-  const { approvals, tasks, ready } = useDemo();
+  const { approvals, tasks, employees, ready } = useDemo();
   const { open, toggle, close, triggerRef, panelRef } = usePopover();
+  const taskHref = (employeeId: string) => { const employee = employees.find((item) => item.id === employeeId); return employee ? chatHref(employee) : "/pendencias"; };
   const pending = ready ? approvals.filter((approval) => approval.status === "pendente") : [];
   const active = ready ? tasks.filter((task) => ACTIVE_TASK.includes(task.status)) : [];
   const label = pending.length ? `Notificações, ${pending.length} ${pending.length === 1 ? "aprovação pendente" : "aprovações pendentes"}` : "Notificações";
@@ -104,11 +106,11 @@ function Notifications() {
             <p className="am-shell-popover__empty"><CheckCircle2 size={18} aria-hidden="true" />Você está em dia.</p>
           ) : (
             <ul className="am-shell-popover__list">
-              {pending.map((approval) => <li key={approval.id}><Link href="/aprovacoes" onClick={() => close()}><Bell size={15} aria-hidden="true" /><span><strong>{approval.title}</strong><small>Aguardando sua decisão · {approval.requestedAt}</small></span></Link></li>)}
-              {active.slice(0, 4).map((task) => <li key={task.id}><Link href="/delegacoes" onClick={() => close()}><Clock3 size={15} aria-hidden="true" /><span><strong>{task.title}</strong><small>{task.status}{task.dueAt ? ` · ${task.dueAt}` : ""}</small></span></Link></li>)}
+              {pending.map((approval) => <li key={approval.id}><Link href={`/pendencias?revisar=${encodeURIComponent(approval.id)}`} onClick={() => close()}><Bell size={15} aria-hidden="true" /><span><strong>{approval.title}</strong><small>Aguardando sua decisão · {approval.requestedAt}</small></span></Link></li>)}
+              {active.slice(0, 4).map((task) => <li key={task.id}><Link href={taskHref(task.employeeId)} onClick={() => close()}><Clock3 size={15} aria-hidden="true" /><span><strong>{task.title}</strong><small>{task.status}{task.dueAt ? ` · ${task.dueAt}` : ""}</small></span></Link></li>)}
             </ul>
           )}
-          <Link href="/atividades" className="am-shell-popover__footer" onClick={() => close()}>Ver todas as atividades</Link>
+          <Link href="/pendencias" className="am-shell-popover__footer" onClick={() => close()}>Abrir central de pendências</Link>
         </div>
       )}
     </div>

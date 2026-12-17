@@ -11,6 +11,7 @@ import { useDemo } from "@/features/demo/demo-provider";
 import { queueOutgoingMessage, type ChatIntent } from "@/features/conversation/chat-store";
 import { buildPending } from "@/features/conversation/pending";
 import { chatSuggestionsFor } from "@/features/conversation/use-employee-chat";
+import { useIntentFromUrl } from "@/features/conversation/use-intent-from-url";
 import { chatHref } from "@/features/shell/navigation";
 import type { Employee } from "@/types/domain";
 import "@/components/conversation/chat.css";
@@ -22,6 +23,7 @@ export default function NewConversationPage() {
   const hired = employees.filter((employee) => employee.hired);
   const [selected, setSelected] = useState<string>();
   const [intent, setIntent] = useState<ChatIntent>("ask");
+  useIntentFromUrl(setIntent);
   const target = hired.find((employee) => employee.id === selected) ?? hired[0];
   const pending = buildPending({ approvals, tasks, integrations }).total;
 

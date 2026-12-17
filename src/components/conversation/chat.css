@@ -158,9 +158,18 @@
 .am-shell .am-pending__text span { font-size: var(--am-text-xs); color: var(--am-text-tertiary); overflow-wrap: anywhere; }
 .am-shell .am-pending__actions { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: var(--am-space-2); }
 .am-shell .am-pending__icon { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: var(--am-radius-md); background: var(--am-surface-subtle); color: var(--am-text-secondary); }
-.am-shell .am-pending__more { margin: 0; display: flex; flex-wrap: wrap; gap: var(--am-space-4); }
-.am-shell .am-pending__more a { display: inline-flex; align-items: center; gap: 4px; font-size: var(--am-text-sm); color: var(--am-text-secondary); text-decoration: none; }
-.am-shell .am-pending__more a:hover { color: var(--am-text); text-decoration: underline; }
+.am-shell .am-pending__item[id] { scroll-margin-top: var(--am-space-4); }
+.am-shell .am-pending__review { grid-column: 1 / -1; padding-top: var(--am-space-3); border-top: var(--am-border-width) solid var(--am-border); }
+
+/* Revisão de e-mail externo (Central de pendências) */
+.am-theme .am-email-review { display: grid; gap: var(--am-space-3); min-width: 0; }
+.am-theme .am-email-review__context { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--am-space-1) var(--am-space-3); font-size: var(--am-text-xs); color: var(--am-text-secondary); }
+.am-theme .am-email-review__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--am-space-2); }
+.am-theme .am-email-review__hint, .am-theme .am-email-review__error { margin: 0; display: inline-flex; align-items: center; gap: var(--am-space-2); font-size: var(--am-text-sm); color: var(--am-text-secondary); }
+.am-theme .am-email-review__error { color: var(--am-danger-text); }
+.am-theme .am-email-review__spin { animation: am-email-spin 1s linear infinite; }
+@keyframes am-email-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .am-theme .am-email-review__spin { animation: none; } }
 
 /* ------------------------------------------------------------------ responsivo */
 @media (max-width: 1100px) {

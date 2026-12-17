@@ -14,7 +14,7 @@ import type { Activity, AgentOutboundEmailAction, Approval, CollectionEmailActio
 
 interface DelegateInput { employeeId: string; title: string; description: string; priority: Priority; requiresApproval: boolean }
 interface ProcurementRequestInput { title: string; category: string; quantity: number; budget: number; neededBy: string; project: string; notes: string; supplierIds: string[] }
-interface Account { name: string; organization: string; email?: string; role: string }
+interface Account { name: string; organization: string; industry?: string; email?: string; role: string }
 interface DemoContextValue extends DemoState {
   account: Account;
   /** true depois que os dados reais (backend ou workspace local) foram carregados; antes disso o estado é o seed de exemplo. */
@@ -78,7 +78,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     if (!response.ok) throw new Error("Não foi possível sincronizar os dados da empresa");
     const payload = await response.json() as BootstrapPayload;
     setState(adaptBootstrap(payload));
-    setAccount({ name: payload.account.name, organization: payload.account.organization.name, email: payload.account.email, role: payload.account.role });
+    setAccount({ name: payload.account.name, organization: payload.account.organization.name, industry: payload.account.organization.industry ?? undefined, email: payload.account.email, role: payload.account.role });
     setReady(true);
   }, [router]);
 
@@ -98,7 +98,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       setState(workspace.state);
-      setAccount({ name: workspace.account.name, email: workspace.account.email, organization: workspace.company.name, role: "owner" });
+      setAccount({ name: workspace.account.name, email: workspace.account.email, organization: workspace.company.name, industry: workspace.company.industry, role: "owner" });
       hydrated.current = true;
       setReady(true);
       void fetch("/api/integrations/google/status", { cache: "no-store" }).then(async (response) => response.ok ? response.json() as Promise<{ connected: boolean; requiresReauth?: boolean; connection?: { capabilities?: string[]; updatedAt?: string } }> : undefined).then((google) => {
@@ -529,7 +529,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
 
   const updateOrganization = useCallback(async (input: { name: string; industry: string }) => {
     const previous = account;
-    setAccount((current) => ({ ...current, organization: input.name }));
+    setAccount((current) => ({ ...current, organization: input.name, industry: input.industry }));
     if (hasBackend) {
       const response = await fetch("/api/settings", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) });
       if (!response.ok) { setAccount(previous); throw new Error((await response.json()).error); }

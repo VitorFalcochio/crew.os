@@ -19,7 +19,7 @@ export function deriveEmployeeInitials(name: string) {
   return (parts.length === 1 ? parts[0].slice(0, 2) : parts.map((part) => part[0]).join("").slice(0, 2)).toUpperCase();
 }
 
-export interface BootstrapPayload { account: { userId: string; email?: string; name: string; organization: { id: string; name: string }; role: string }; employees: JsonRow[]; tasks: JsonRow[]; approvals: JsonRow[]; activities: JsonRow[]; integrations: JsonRow[]; financialAccounts?: JsonRow[]; financialBalances?: JsonRow[]; }
+export interface BootstrapPayload { account: { userId: string; email?: string; name: string; organization: { id: string; name: string; industry?: string | null }; role: string }; employees: JsonRow[]; tasks: JsonRow[]; approvals: JsonRow[]; activities: JsonRow[]; integrations: JsonRow[]; financialAccounts?: JsonRow[]; financialBalances?: JsonRow[]; }
 
 export function adaptBootstrap(payload: BootstrapPayload): DemoState {
   const employees: Employee[] = payload.employees.map((row, index) => {

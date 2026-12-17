@@ -1,8 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import {
-  Activity, BadgeCheck, BookOpen, BrainCircuit, ClipboardList, Headphones, Inbox, ListPlus, MessageSquarePlus, PackageSearch,
-  PanelsTopLeft, ReceiptText, Repeat2, Settings, TrendingUp, UserPlus, UsersRound,
-} from "lucide-react";
+import { Inbox, ListPlus, MessageSquarePlus, PanelsTopLeft, ReceiptText, Settings, UserPlus, UserRound } from "lucide-react";
 import { characterIdFor } from "@/design-system/components/character";
 
 /**
@@ -10,7 +7,11 @@ import { characterIdFor } from "@/design-system/components/character";
  * - principal: sidebar;
  * - mais: disclosure "Mais" no rodapé da sidebar;
  * - contexto: aberta pelo painel de contexto do funcionário responsável;
- * - oculta: existe e abre por URL, mas fica fora da navegação até funcionar de verdade (decisão aprovada).
+ * - oculta: existe e abre por URL, mas fica fora da navegação até funcionar de verdade.
+ *
+ * Limpeza de 2026-12-17 (decisão do gestor): Aprovações, Atividades e Delegações saíram do produto
+ * (a Central de pendências e a conversa cobrem); Diretor, Briefing, Compras, Atendimento, Comercial,
+ * Rotinas e a lista da equipe viraram redirecionamentos para a conversa ou Configurações.
  */
 export type ShellRouteGroup = "principal" | "mais" | "contexto" | "oculta";
 
@@ -29,21 +30,12 @@ export const shellRoutes: ShellRoute[] = [
   { href: "/catalogo", label: "Contratar funcionário", icon: UserPlus, group: "principal" },
   { href: "/configuracoes", label: "Configurações", icon: Settings, group: "principal" },
 
-  { href: "/equipe", label: "Minha equipe", icon: UsersRound, group: "mais" },
   { href: "/workspace", label: "Workspace", icon: PanelsTopLeft, group: "mais" },
-  { href: "/aprovacoes", label: "Aprovações", icon: BadgeCheck, group: "mais" },
-  { href: "/atividades", label: "Atividades", icon: Activity, group: "mais" },
-  { href: "/delegacoes", label: "Delegações", icon: ClipboardList, group: "mais" },
-  { href: "/rotinas", label: "Rotinas", icon: Repeat2, group: "mais" },
   { href: "/painel/lista-de-espera", label: "Lista de espera", icon: ListPlus, group: "mais", adminOnly: true },
 
   { href: "/financeiro", label: "Financeiro", icon: ReceiptText, group: "contexto" },
-  { href: "/compras", label: "Compras", icon: PackageSearch, group: "contexto" },
-  { href: "/atendimento", label: "Atendimento", icon: Headphones, group: "contexto" },
-  { href: "/comercial", label: "Comercial", icon: TrendingUp, group: "contexto" },
-
-  { href: "/diretor", label: "Diretor", icon: BrainCircuit, group: "oculta" },
-  { href: "/briefing", label: "Briefing", icon: BookOpen, group: "oculta" },
+  // Perfil do funcionário: aberto pelo painel de contexto da conversa (a lista /equipe redireciona).
+  { href: "/equipe", label: "Perfil", icon: UserRound, group: "oculta" },
 ];
 
 export const shellRoutesIn = (group: ShellRouteGroup) => shellRoutes.filter((route) => route.group === group);
@@ -51,9 +43,6 @@ export const shellRoutesIn = (group: ShellRouteGroup) => shellRoutes.filter((rou
 /** Área de trabalho de cada departamento, aberta a partir da conversa com o funcionário. */
 export const DEPARTMENT_WORKSPACE: Record<string, string> = {
   Financeiro: "/financeiro",
-  Compras: "/compras",
-  Atendimento: "/atendimento",
-  Comercial: "/comercial",
 };
 
 function matches(pathname: string, href: string) {
@@ -100,7 +89,7 @@ export function shellBreadcrumbs(pathname: string, context: { organization: stri
   const route = activeRoute(pathname);
   if (!route) return [root];
   const employeeMatch = pathname.match(/^\/equipe\/([^/]+)/);
-  if (employeeMatch) return [root, { label: route.label, href: route.href }, { label: context.employeeName?.(decodeURIComponent(employeeMatch[1])) ?? "Funcionário" }];
+  if (employeeMatch) return [root, { label: context.employeeName?.(decodeURIComponent(employeeMatch[1])) ?? "Funcionário" }, { label: route.label }];
   if (pathname.startsWith("/workspace/email/")) return [root, { label: route.label, href: route.href }, { label: "E-mail" }];
   return [root, { label: route.label }];
 }
@@ -115,5 +104,5 @@ export function shellDocumentTitle(pathname: string, context: { employeeName?: (
 
 /** Rotas com layout de conversa: sem cabeçalho clássico, conteúdo em altura total. */
 export function isImmersiveRoute(pathname: string) {
-  return pathname === "/chat" || pathname.startsWith("/chat/") || pathname === "/pendencias";
+  return pathname === "/chat" || pathname.startsWith("/chat/") || pathname === "/pendencias" || pathname === "/configuracoes";
 }

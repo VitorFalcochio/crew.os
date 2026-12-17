@@ -201,9 +201,9 @@ test("aiui I1: trabalho do funcionário vira partes validadas, com id estável",
   // Dado fora do contrato: não some nem quebra a conversa; aponta para a tela própria.
   const [broken] = employeeWorkParts("ana", [], [approval("a2", "t9", "   ")]);
   assert.equal(broken.state, "unavailable");
-  assert.ok(broken.state === "unavailable" && broken.href === "/aprovacoes" && /Aprovações/.test(broken.reason));
+  assert.ok(broken.state === "unavailable" && broken.href === "/pendencias" && /Central de pendências/.test(broken.reason));
   const [badTask] = employeeWorkParts("ana", [{ ...(task("t3", "executando") as object), title: "" } as never], []);
-  assert.ok(badTask.state === "unavailable" && badTask.href === "/delegacoes");
+  assert.ok(badTask.state === "unavailable" && badTask.href === "/pendencias");
 
   // Visual igual: cada parte pronta renderiza exatamente o bloco de produção.
   const { MessageBlocks } = await import("../src/components/conversation/message-blocks");

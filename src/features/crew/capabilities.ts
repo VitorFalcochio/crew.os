@@ -49,17 +49,17 @@ const catalogs: Record<string, EmployeeCapabilityCatalog> = {
   carlos: {
     summary: "Carlos atua em compras estratégicas, comparando custo total, prazo, qualidade e risco de fornecimento.",
     capabilities: [
-      { key: "quote", title: "Comparar cotações", description: "Normaliza propostas e compara preço, prazo, frete e condição de pagamento.", stage: "validation", actions: ["Ler propostas", "Normalizar itens", "Criar mapa comparativo"], href: "/compras" },
-      { key: "supplier", title: "Avaliar fornecedores", description: "Mantém histórico de desempenho e sinaliza riscos antes da compra.", stage: "validation", actions: ["Avaliar atrasos", "Comparar qualidade", "Sinalizar concentração"], href: "/compras" },
-      { key: "recommend", title: "Recomendar uma compra", description: "Prepara a melhor combinação de fornecedores com justificativa verificável.", stage: "validation", actions: ["Calcular custo total", "Explicar trade-offs", "Solicitar aprovação"], href: "/compras" },
+      { key: "quote", title: "Comparar cotações", description: "Normaliza propostas e compara preço, prazo, frete e condição de pagamento.", stage: "validation", actions: ["Ler propostas", "Normalizar itens", "Criar mapa comparativo"], href: "/chat/carlos" },
+      { key: "supplier", title: "Avaliar fornecedores", description: "Mantém histórico de desempenho e sinaliza riscos antes da compra.", stage: "validation", actions: ["Avaliar atrasos", "Comparar qualidade", "Sinalizar concentração"], href: "/chat/carlos" },
+      { key: "recommend", title: "Recomendar uma compra", description: "Prepara a melhor combinação de fornecedores com justificativa verificável.", stage: "validation", actions: ["Calcular custo total", "Explicar trade-offs", "Solicitar aprovação"], href: "/chat/carlos" },
       { key: "order", title: "Acompanhar pedidos", description: "Monitora confirmação, prazo e entrega dos pedidos aprovados.", stage: "planned", actions: ["Cobrar confirmação", "Alertar atrasos", "Registrar recebimento"] },
     ],
   },
   sofia: {
     summary: "Sofia organiza o atendimento, responde casos seguros e encaminha exceções com todo o contexto.",
     capabilities: [
-      { key: "triage", title: "Fazer triagem", description: "Classifica mensagens por assunto, urgência e sentimento.", stage: "validation", actions: ["Identificar intenção", "Definir prioridade", "Encaminhar responsável"], href: "/atendimento" },
-      { key: "answer", title: "Responder dúvidas frequentes", description: "Produz respostas consistentes com as políticas e o tom da empresa.", stage: "validation", actions: ["Consultar base de conhecimento", "Preparar resposta", "Pedir revisão quando necessário"], href: "/atendimento" },
+      { key: "triage", title: "Fazer triagem", description: "Classifica mensagens por assunto, urgência e sentimento.", stage: "validation", actions: ["Identificar intenção", "Definir prioridade", "Encaminhar responsável"], href: "/chat/sofia" },
+      { key: "answer", title: "Responder dúvidas frequentes", description: "Produz respostas consistentes com as políticas e o tom da empresa.", stage: "validation", actions: ["Consultar base de conhecimento", "Preparar resposta", "Pedir revisão quando necessário"], href: "/chat/sofia" },
       { key: "sla", title: "Acompanhar SLA", description: "Monitora conversas sem resposta e evita que solicitações sejam esquecidas.", stage: "planned", actions: ["Controlar prazo", "Alertar atrasos", "Escalar casos críticos"] },
       { key: "insights", title: "Encontrar causas recorrentes", description: "Agrupa reclamações e dúvidas para revelar oportunidades de melhoria.", stage: "planned", actions: ["Agrupar temas", "Medir recorrência", "Criar resumo de causas"] },
     ],
@@ -76,9 +76,9 @@ const catalogs: Record<string, EmployeeCapabilityCatalog> = {
   lucas: {
     summary: "Lucas mantém o funil comercial atualizado e conduz cada oportunidade ao próximo passo adequado.",
     capabilities: [
-      { key: "qualification", title: "Qualificar leads", description: "Organiza informações e avalia aderência, momento e potencial.", stage: "validation", actions: ["Coletar contexto", "Aplicar critérios", "Priorizar oportunidades"], href: "/comercial" },
-      { key: "follow-up", title: "Preparar follow-ups", description: "Sugere contatos relevantes com base no histórico da oportunidade.", stage: "validation", actions: ["Detectar leads parados", "Redigir mensagem", "Agendar próximo passo"], href: "/comercial" },
-      { key: "pipeline", title: "Manter o pipeline", description: "Atualiza etapas e sinaliza negócios sem avanço ou informação.", stage: "validation", actions: ["Revisar etapas", "Encontrar gargalos", "Alertar riscos"], href: "/comercial" },
+      { key: "qualification", title: "Qualificar leads", description: "Organiza informações e avalia aderência, momento e potencial.", stage: "validation", actions: ["Coletar contexto", "Aplicar critérios", "Priorizar oportunidades"], href: "/chat/lucas" },
+      { key: "follow-up", title: "Preparar follow-ups", description: "Sugere contatos relevantes com base no histórico da oportunidade.", stage: "validation", actions: ["Detectar leads parados", "Redigir mensagem", "Agendar próximo passo"], href: "/chat/lucas" },
+      { key: "pipeline", title: "Manter o pipeline", description: "Atualiza etapas e sinaliza negócios sem avanço ou informação.", stage: "validation", actions: ["Revisar etapas", "Encontrar gargalos", "Alertar riscos"], href: "/chat/lucas" },
       { key: "proposal", title: "Preparar propostas", description: "Monta uma proposta a partir do diagnóstico e das condições autorizadas.", stage: "planned", actions: ["Consolidar escopo", "Aplicar condições", "Solicitar aprovação"] },
     ],
   },

@@ -116,7 +116,7 @@ test("conversa: só tarefas e aprovações reais do próprio funcionário, sem d
   );
   assert.deepEqual(blocks.map((block) => `${block.kind}:${block.kind === "approval" ? block.approvalId : block.kind === "task" ? block.taskId : ""}`), ["approval:a1", "task:t1", "task:t4"]);
   const a1 = blocks[0];
-  assert.ok(a1.kind === "approval" && a1.reviewHref === "/aprovacoes", "e-mail externo é decidido na tela de aprovações");
+  assert.ok(a1.kind === "approval" && a1.reviewHref === "/pendencias?revisar=a1", "e-mail externo é revisado na Central de pendências, já aberto");
   const t4 = blocks[2];
   assert.ok(t4.kind === "task" && t4.detail === "Gmail desconectado", "motivo real da falha");
   assert.equal(attachmentSupport({ department: "Financeiro" }, false), true);
@@ -152,4 +152,21 @@ test("pendências: aprovações pendentes, tarefas com falha e conexões que ped
   const page = readFileSync("src/app/(app)/pendencias/page.tsx", "utf8");
   assert.match(page, /!ready/);
   assert.match(page, /externalActionId/, "e-mail externo vai para a revisão completa");
+  assert.match(page, /<ExternalEmailReview approval=\{approval\} \/>/, "a revisão abre dentro da própria Central");
+  assert.match(page, /get\("revisar"\)/, "link da conversa ou das notificações já abre a revisão certa");
+
+  // E-mail externo já aprovado que falhou ou está saindo continua pedindo atenção (antes só aparecia em Aprovações).
+  const email = buildPending({
+    approvals: [{ status: "aprovada", externalActionStatus: "failed" }, { status: "aprovada", externalActionStatus: "sending" }, { status: "aprovada", externalActionStatus: "sent" }] as never,
+    tasks: [], integrations: [],
+  });
+  assert.equal(email.approvals.length, 2);
+});
+
+test("revisão de e-mail externo: mesmas rotas e funções da antiga página, nada enviado sem aprovação", () => {
+  const review = readFileSync("src/components/approvals/external-email-review.tsx", "utf8");
+  for (const route of ["/api/ana/collections", "/api/carlos/quote-requests", "/api/sofia/replies", "/api/lucas/follow-ups"]) assert.ok(review.includes(route), route);
+  assert.match(review, /Aprovar e enviar/);
+  assert.match(review, /action\.status === "awaiting_approval"/, "edição e envio só enquanto aguarda aprovação");
+  assert.match(review, /Não foi possível carregar o rascunho/, "falha ao ler o rascunho é dita, não escondida");
 });

@@ -17,11 +17,11 @@ Rotas de apresentação:
 
 - `/login` — entrada e recuperação de acesso;
 - `/onboarding` — configuração da empresa e montagem da equipe;
-- `/central` — visão executiva e resultados;
-- `/equipe/ana` — perfil, conversa, memória, ferramentas e desempenho;
-- `/delegacoes` — criação e acompanhamento de tarefas;
-- `/aprovacoes` — supervisão humana e continuação do fluxo da Ana;
-- `/atividades`, `/store`, `/integracoes` e `/assinatura`.
+- `/chat` — nova conversa (perguntar ou delegar); `/chat/ana`, `/chat/carlos`… — conversa com cada funcionário;
+- `/pendencias` — decisões, revisão de e-mails externos, falhas e conexões que dependem de você;
+- `/configuracoes` — empresa, conta, integrações, rotinas e assinatura;
+- `/catalogo` — contratar funcionários; `/financeiro` e `/workspace` — áreas de trabalho;
+- `/equipe/ana` — perfil, memória, ferramentas e permissões.
 
 ## Backend multiusuário com Supabase
 

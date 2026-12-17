@@ -71,6 +71,8 @@
 
 .am-button--danger { background: var(--am-danger-solid); color: var(--am-text-inverse); }
 .am-theme:not([data-am-theme="dark"]) .am-button--danger { color: var(--am-color-neutral-0); }
+/* Escuro herdado do produto (sem data-am-theme): mantém o texto escuro sobre o vermelho claro do tema escuro. */
+:root[data-theme="dark"] .am-theme:not([data-am-theme]) .am-button--danger { color: var(--am-text-inverse); }
 .am-button--danger:hover { background: var(--am-danger-hover); }
 
 .am-button:disabled, .am-button[aria-disabled="true"] { cursor: not-allowed; opacity: 0.48; box-shadow: none; }

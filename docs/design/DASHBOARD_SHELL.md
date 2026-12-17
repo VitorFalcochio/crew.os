@@ -1,5 +1,7 @@
 # Afterme · Estrutura do painel (etapa 2)
 
+> **Atualizado em 2026-12-17:** Aprovações, Atividades e Delegações foram removidas e outras páginas viraram redirecionamentos. A navegação atual está em [CHAT_FIRST_STRATEGY.md, seção 12](CHAT_FIRST_STRATEGY.md#12-limpeza-de-páginas-e-nova-configurações-2026-12-17).
+
 **Branch:** `afterme/dashboard-shell`, empilhada sobre `afterme/base-global`.
 **Escopo:** barra lateral, cabeçalho, cabeçalho de página (`PageHeader`), visão geral (`/central`), tema claro como padrão e preparação para os personagens 3D.
 **Fora do escopo:** o conteúdo das demais páginas internas, a landing, o backend, as migrations e a autenticação. Nenhum deles foi alterado.

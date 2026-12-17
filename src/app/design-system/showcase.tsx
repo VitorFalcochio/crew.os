@@ -2,8 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
-  Bell, BookOpen, Bot, Briefcase, CalendarClock, Check, CheckCircle2, ClipboardCheck, FileText, Headphones, Inbox,
-  LayoutDashboard, LineChart, Mail, Moon, Plus, Search, Settings, ShoppingCart, Sun, Users, Wallet,
+  Bell, BookOpen, Bot, Check, ClipboardCheck, Inbox, Mail, Moon, Plus, Search, Settings, ShoppingCart, Sun, Users, Wallet,
 } from "lucide-react";
 import {
   Avatar, Badge, Breadcrumbs, Button, Card, CardBody, CardFooter, CardHeader, Checkbox, EmptyState, Field, IconButton, Input,
@@ -41,22 +40,14 @@ const date = (iso: string) => new Intl.DateTimeFormat("pt-BR", { day: "2-digit",
 
 const NAV_SECTIONS = [
   { items: [
-    { href: "/central", label: "Central", icon: <LayoutDashboard /> },
-    { href: "/workspace", label: "Workspace", icon: <Inbox /> },
-    { href: "/diretor", label: "Diretor", icon: <LineChart /> },
+    { href: "/chat", label: "Nova conversa", icon: <Plus /> },
+    { href: "/pendencias", label: "Central de pendências", icon: <Inbox /> },
+    { href: "/catalogo", label: "Contratar funcionário", icon: <Users /> },
+    { href: "/configuracoes", label: "Configurações", icon: <Settings /> },
   ] },
-  { label: "Equipe", items: [
-    { href: "/equipe", label: "Minha equipe", icon: <Users /> },
+  { label: "Mais", items: [
+    { href: "/workspace", label: "Workspace", icon: <Mail /> },
     { href: "/financeiro", label: "Financeiro", icon: <Wallet /> },
-    { href: "/compras", label: "Compras", icon: <ShoppingCart /> },
-    { href: "/atendimento", label: "Atendimento", icon: <Headphones /> },
-    { href: "/comercial", label: "Comercial", icon: <Briefcase /> },
-  ] },
-  { label: "Operação", items: [
-    { href: "/delegacoes", label: "Delegações", icon: <ClipboardCheck /> },
-    { href: "/rotinas", label: "Rotinas", icon: <CalendarClock /> },
-    { href: "/aprovacoes", label: "Aprovações", icon: <CheckCircle2 /> },
-    { href: "/atividades", label: "Atividades", icon: <FileText /> },
   ] },
 ];
 

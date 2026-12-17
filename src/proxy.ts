@@ -13,8 +13,8 @@ export async function proxy(request: NextRequest) {
   }
   if (request.nextUrl.pathname === "/autonomia") {
     const destination = request.nextUrl.clone();
-    destination.pathname = "/equipe";
-    destination.search = "";
+    destination.pathname = "/configuracoes";
+    destination.search = "?tab=operacao";
     return NextResponse.redirect(destination);
   }
   const legacySettingsTabs: Record<string, string> = { "/integracoes": "integracoes", "/assinatura": "assinatura" };

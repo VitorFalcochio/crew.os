@@ -237,8 +237,8 @@ export function buildCrewBriefing(state: CrewIntelligenceState): CrewBriefingSna
     priorities.push({
       title: pendingApprovals[0].title,
       description: pendingApprovals[0].impact,
-      actionLabel: "Abrir aprovações",
-      href: "/aprovacoes",
+      actionLabel: "Abrir pendências",
+      href: "/pendencias",
     });
   }
   const overdueTask = state.tasks.find((task) => normalize(task.status).includes("execut") || normalize(task.description).includes("atras"));
@@ -246,8 +246,8 @@ export function buildCrewBriefing(state: CrewIntelligenceState): CrewBriefingSna
     priorities.push({
       title: overdueTask.title,
       description: overdueTask.description,
-      actionLabel: "Ver delegações",
-      href: "/delegacoes",
+      actionLabel: "Abrir conversa",
+      href: "/chat",
     });
   }
   const activeTask = activeTasks[0];
@@ -255,8 +255,8 @@ export function buildCrewBriefing(state: CrewIntelligenceState): CrewBriefingSna
     priorities.push({
       title: activeTask.title,
       description: activeTask.description,
-      actionLabel: "Abrir atividade",
-      href: "/atividades",
+      actionLabel: "Abrir conversa",
+      href: "/chat",
     });
   }
 

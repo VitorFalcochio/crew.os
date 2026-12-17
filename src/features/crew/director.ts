@@ -68,9 +68,9 @@ export function buildDirectorSnapshot(state: Pick<DemoState, "employees" | "task
   const working = hired.filter((employee) => employee.status === "trabalhando").length;
   const waiting = hired.filter((employee) => employee.status === "aguardando aprovação").length;
   const priorities = [
-    ...failedTasks.map((task) => ({ type: "error" as const, title: task.title, description: "A execução falhou e precisa de replanejamento.", href: "/delegacoes" })),
-    ...pendingApprovals.map((approval) => ({ type: "approval" as const, title: approval.title, description: approval.impact, href: "/aprovacoes" })),
-    ...handoffs.map((handoff) => ({ type: "handoff" as const, title: handoff.title, description: `${handoff.toDepartment} recebeu contexto do Financeiro.`, href: "/atividades" })),
+    ...failedTasks.map((task) => ({ type: "error" as const, title: task.title, description: "A execução falhou e precisa de replanejamento.", href: "/pendencias" })),
+    ...pendingApprovals.map((approval) => ({ type: "approval" as const, title: approval.title, description: approval.impact, href: "/pendencias" })),
+    ...handoffs.map((handoff) => ({ type: "handoff" as const, title: handoff.title, description: `${handoff.toDepartment} recebeu contexto do Financeiro.`, href: "/chat" })),
   ].slice(0, 8);
   return { hired, activeTasks, pendingApprovals, failedTasks, handoffs, working, waiting, priorities, recentActivities: state.activities.slice(0, 8) };
 }
