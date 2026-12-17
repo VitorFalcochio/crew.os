@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
-import { AFTERME_CHARACTERS } from "../src/design-system/components/character";
+import { AFTERME_CHARACTERS, characterAssetPath } from "../src/design-system/components/character";
 import { getEmployeeCapabilities } from "../src/features/crew/capabilities";
 import { CONTROLS, FAQ, INTEGRATIONS, LANDING_EMPLOYEES, PROBLEMS, SITE_ROUTES, capabilitiesOf, capabilityOf } from "../src/features/landing/content";
 import { BRAND_ASSETS } from "../src/features/landing/brand-assets";
@@ -50,8 +50,8 @@ test("landing: estágio de competência vem do catálogo, nunca de uma cópia", 
 });
 
 test("landing: arte ausente vira espaço reservado identificado; nenhuma imagem substituta", () => {
-  const placeholder = renderToStaticMarkup(<CharacterArt id="lucas" pose="portrait" sizes="100px" />);
-  assert.match(placeholder, /Espaço reservado: arte oficial de Lucas em produção/);
+  const placeholder = renderToStaticMarkup(<CharacterArt id="carlos" pose="portrait" sizes="100px" />);
+  assert.match(placeholder, /Espaço reservado: arte oficial de Carlos em produção/);
   assert.doesNotMatch(placeholder, /<img/);
   const ana = renderToStaticMarkup(<CharacterArt id="ana" pose="portrait" sizes="100px" />);
   assert.match(ana, /<img/);
@@ -59,6 +59,22 @@ test("landing: arte ausente vira espaço reservado identificado; nenhuma imagem 
   // Nenhuma imagem do elenco antigo (CrewOS) nem gerada: só o registro oficial e BRAND_ASSETS.
   for (const file of LANDING_FILES) assert.doesNotMatch(read(file), /\/employees\/|crewos-humanoide|newemployers/, file);
   for (const asset of Object.values(BRAND_ASSETS)) if (asset) assert.ok(existsSync(join("public", asset.src)), asset.src);
+});
+
+test("landing: vitrine 9:16 lê showcase.webp do registro; sem o arquivo, avisa que está em produção", () => {
+  for (const employee of LANDING_EMPLOYEES) {
+    assert.equal(characterAssetPath(employee.id, "showcase"), `/characters/${employee.id}/showcase.webp`);
+    // O registro só aponta para arquivos que existem de fato em public/.
+    for (const src of Object.values(AFTERME_CHARACTERS[employee.id].assets)) assert.ok(src && existsSync(join("public", src)), src);
+    if (!AFTERME_CHARACTERS[employee.id].assets.showcase) {
+      assert.equal(existsSync(join("public", "characters", employee.id, "showcase.webp")), false, `${employee.id}: showcase.webp existe mas não foi registrado`);
+    }
+  }
+  const showcase = read("src/components/landing/employee-showcase.tsx");
+  assert.match(showcase, /Imagem do carrossel em produção/);
+  assert.match(showcase, /characterAsset\(employee\.id, "showcase"\)/);
+  // O selo do card nunca passa do catálogo: "Disponível" só se alguma competência estiver disponível.
+  assert.match(showcase, /byStage\.available\.length \? "available"/);
 });
 
 test("landing: honestidade comercial (sem preço, métrica, cliente, depoimento ou parceria inventados)", () => {

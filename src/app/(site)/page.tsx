@@ -11,6 +11,7 @@ import { LandingMotion } from "@/components/landing/landing-motion";
 import { TeamLineup } from "@/components/landing/team-lineup";
 import { ProblemBoard } from "@/components/landing/problem-board";
 import { TeamExplorer } from "@/components/landing/team-explorer";
+import { EmployeeShowcase } from "@/components/landing/employee-showcase";
 import { ProductDemo } from "@/components/landing/product-demo";
 import { HowItWorks } from "@/components/landing/how-it-works";
 import "@/components/conversation/conversation.css";
@@ -76,7 +77,16 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* 3 · Funcionários */}
+        {/* 3 · Vitrine da equipe (carrossel) */}
+        <section className="am-lp-showcase" id={SECTION_IDS.showcase} aria-labelledby="am-lp-showcase-title">
+          <header className="am-lp-showcase__heading" data-reveal>
+            <h2 id="am-lp-showcase-title">Toda empresa precisa de uma <em>grande equipe.</em></h2>
+            <p>Cada funcionário digital cuida de uma área da sua operação, trabalha a partir de uma conversa e pede a sua aprovação antes de qualquer decisão sensível.</p>
+          </header>
+          <div data-reveal><EmployeeShowcase /></div>
+        </section>
+
+        {/* 4 · Funcionários (exploração detalhada) */}
         <section className="am-lp-section" id={SECTION_IDS.employees} aria-labelledby="am-lp-team-title">
           <div className="am-lp-container">
             <SectionHeading id="am-lp-team-title" eyebrow="Funcionários digitais" title={<>Uma equipe para <em>cada desafio.</em></>}>

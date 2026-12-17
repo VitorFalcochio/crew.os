@@ -83,7 +83,7 @@ export function TeamExplorer() {
       >
         <div className="am-lp-team__portrait">
           <CharacterArt id={employee.id} pose="portrait" sizes="(max-width: 900px) 80vw, 420px" />
-          {!hasArt && <p className="am-lp-team__art-note">Retrato oficial de {employee.name} em produção. A cor de identidade chega com ele.</p>}
+          {!hasArt && <p className="am-lp-team__art-note">Retrato oficial de {employee.name} em produção.</p>}
         </div>
         <div className="am-lp-team__info">
           <p className="am-lp-team__area">{employee.area}</p>

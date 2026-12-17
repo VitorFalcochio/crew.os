@@ -179,7 +179,7 @@ test("personagens: elenco oficial mapeado pelo primeiro nome", () => {
 
 test("personagens: sem retrato oficial, mostra espaço reservado identificado (nenhuma imagem gerada)", () => {
   const delivered = Object.entries(AFTERME_CHARACTERS).filter(([, character]) => Object.keys(character.assets).length > 0).map(([id]) => id);
-  assert.deepEqual(delivered, ["ana"], "só a Ana tem imagens oficiais entregues");
+  assert.deepEqual(delivered.sort(), ["ana", "lucas", "sofia"], "só Ana, Lucas e Sofia têm imagens oficiais entregues");
   const html = renderToStaticMarkup(<CharacterPortrait name="Carlos Comprador" employeeStatus="trabalhando" />);
   assert.match(html, /data-portrait="placeholder"/);
   assert.match(html, /am-avatar--placeholder/);
@@ -190,9 +190,14 @@ test("personagens: sem retrato oficial, mostra espaço reservado identificado (n
 
 test("personagens: poses previstas, sem imagem inventada e figura ausente sem arquivo", async () => {
   const { CHARACTER_FILES, CharacterFigure, characterAsset, characterAssetPath } = await import("../src/design-system/components/character");
-  assert.deepEqual(Object.keys(CHARACTER_FILES).sort(), ["avatar", "fullBody", "portrait", "waving"]);
+  assert.deepEqual(Object.keys(CHARACTER_FILES).sort(), ["avatar", "fullBody", "portrait", "showcase", "waving"]);
   assert.equal(characterAssetPath("ana", "waving"), "/characters/ana/waving.webp");
-  for (const id of Object.keys(AFTERME_CHARACTERS).filter((id) => id !== "ana")) for (const pose of ["avatar", "portrait", "fullBody", "waving"] as const) assert.equal(characterAsset(id, pose), undefined, `${id}/${pose}`);
+  assert.equal(characterAssetPath("ana", "showcase"), "/characters/ana/showcase.webp");
+  for (const id of ["carlos", "julia", "marta"]) for (const pose of ["avatar", "portrait", "fullBody", "waving", "showcase"] as const) assert.equal(characterAsset(id, pose), undefined, `${id}/${pose}`);
+  // Sofia e Lucas: só as poses entregues (sem aceno nem showcase).
+  for (const id of ["sofia", "lucas"]) for (const pose of ["waving", "showcase"] as const) assert.equal(characterAsset(id, pose), undefined, `${id}/${pose}`);
+  // Showcase (9:16) ainda não foi entregue para ninguém.
+  for (const id of Object.keys(AFTERME_CHARACTERS)) assert.equal(characterAsset(id, "showcase"), undefined, `${id}/showcase`);
   assert.equal(renderToStaticMarkup(<CharacterFigure name="Carlos" pose="waving" />), "");
 });
 

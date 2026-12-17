@@ -18,6 +18,7 @@ export const SITE_ROUTES = {
 } as const;
 
 export const SECTION_IDS = {
+  showcase: "equipe",
   employees: "funcionarios",
   demo: "demonstracao",
   how: "como-funciona",

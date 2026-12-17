@@ -9,14 +9,18 @@ import { Avatar, type AvatarProps, type AvatarStatus } from "./identity";
  * CharacterPortrait ou CharacterFigure passam a exibi-lo. Nada é gerado aqui: sem arquivo,
  * o componente mostra um espaço reservado identificado (ou nada, no caso de figuras).
  */
-export type CharacterPose = "avatar" | "portrait" | "fullBody" | "waving";
+export type CharacterPose = "avatar" | "portrait" | "fullBody" | "waving" | "showcase";
 
-/** Arquivo esperado para cada pose (WebP; avatar e retrato 1:1, corpo inteiro e aceno em pé). */
+/**
+ * Arquivo esperado para cada pose (WebP; avatar e retrato 1:1, corpo inteiro e aceno em pé 3:4,
+ * showcase vertical 9:16 e cinematográfica, para o carrossel do site).
+ */
 export const CHARACTER_FILES: Record<CharacterPose, string> = {
   avatar: "avatar.webp",
   portrait: "portrait.webp",
   fullBody: "full-body.webp",
   waving: "waving.webp",
+  showcase: "showcase.webp",
 };
 
 export function characterAssetPath(id: string, pose: CharacterPose) {
@@ -50,11 +54,31 @@ export const AFTERME_CHARACTERS: Record<string, AftermeCharacter> = {
     // Suéter verde do figurino oficial (amostra de portrait.webp: rgb(38 111 68)).
     tone: { solid: "#266f44", soft: "#edf5f0", text: "#1d5a37" },
   },
-  lucas: { name: "Lucas", area: "Comercial", assets: {} },
-  sofia: { name: "Sofia", area: "Atendimento", assets: {} },
-  carlos: { name: "Carlos", area: "Compras", assets: {} },
-  julia: { name: "Júlia", area: "Marketing", assets: {} },
-  marta: { name: "Marta", area: "Fiscal e tributário", assets: {} },
+  // Tons abaixo: cor do figurino oficial (Lucas e Sofia das artes individuais; Carlos, Júlia e Marta
+  // da foto institucional da equipe), com `text` escurecido até contraste ≥ 5:1 sobre `soft`.
+  lucas: {
+    name: "Lucas",
+    area: "Comercial",
+    assets: {
+      avatar: characterAssetPath("lucas", "avatar"),
+      portrait: characterAssetPath("lucas", "portrait"),
+      fullBody: characterAssetPath("lucas", "fullBody"),
+    },
+    tone: { solid: "#273b6e", soft: "#e9ebf1", text: "#273b6e" },
+  },
+  sofia: {
+    name: "Sofia",
+    area: "Atendimento",
+    assets: {
+      avatar: characterAssetPath("sofia", "avatar"),
+      portrait: characterAssetPath("sofia", "portrait"),
+      fullBody: characterAssetPath("sofia", "fullBody"),
+    },
+    tone: { solid: "#9874b1", soft: "#f5f1f7", text: "#765a8a" },
+  },
+  carlos: { name: "Carlos", area: "Compras", assets: {}, tone: { solid: "#2a262c", soft: "#eae9ea", text: "#2a262c" } },
+  julia: { name: "Júlia", area: "Marketing", assets: {}, tone: { solid: "#c55431", soft: "#f9eeea", text: "#a74729" } },
+  marta: { name: "Marta", area: "Fiscal e tributário", assets: {}, tone: { solid: "#601825", soft: "#efe8e9", text: "#601825" } },
 };
 
 /** Imagem oficial de uma pose, se já entregue. Avatar e retrato substituem um ao outro. */
