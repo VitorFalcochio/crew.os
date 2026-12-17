@@ -2,45 +2,22 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import {
-  Activity,
-  ArrowRight,
-  BadgeCheck,
-  Bot,
-  CalendarDays,
-  Check,
-  ChevronRight,
-  CircleDollarSign,
-  Clock3,
-  Command,
-  CornerDownLeft,
-  Layers3,
-  MoonStar,
-  Plus,
-  Sparkles,
-  TrendingUp,
-  Users,
-  Zap,
-  TestTube2,
-} from "lucide-react";
-import { Avatar } from "@/components/ui/avatar";
+import { ArrowRight, BadgeCheck, Check, ClipboardList, CornerDownLeft, History, ReceiptText, UsersRound } from "lucide-react";
+import { Badge, StatusBadge } from "@/design-system/components/badge";
+import { Button, buttonClassName } from "@/design-system/components/button";
+import { Card, CardHeader } from "@/design-system/components/card";
+import { CharacterPortrait } from "@/design-system/components/character";
+import { EmptyState } from "@/design-system/components/identity";
 import { useDemo } from "@/features/demo/demo-provider";
+import { buildOverview, greetingFor, plural } from "@/features/overview/overview";
 import { currency } from "@/lib/utils";
 import type { Employee } from "@/types/domain";
-import { buildCrewImpactSummary } from "@/features/crew/intelligence";
+import "./overview.css";
 
-const quickDelegations = [
-  "Resuma as prioridades de hoje",
-  "Encontre oportunidades paradas",
-  "Revise os pagamentos da semana",
-];
+const suggestions = ["Resuma as prioridades de hoje", "Encontre oportunidades paradas", "Revise os pagamentos da semana"];
+const RISK_TONE = { baixo: "neutral", "médio": "warning", alto: "danger" } as const;
 
-const schedules = [
-  { time: "10:30", label: "Follow-up de leads", owner: "Lucas", tone: "#f59e0b" },
-  { time: "14:00", label: "Conciliação financeira", owner: "Ana", tone: "#a78bfa" },
-  { time: "16:30", label: "Resumo do atendimento", owner: "Sofia", tone: "#22d3ee" },
-];
-
+/** Escolhe o funcionário pela área citada no pedido (mesma regra da Central anterior). */
 function chooseEmployee(prompt: string, employees: Employee[]) {
   const normalized = prompt.toLocaleLowerCase("pt-BR");
   const departmentHints = [
@@ -54,116 +31,171 @@ function chooseEmployee(prompt: string, employees: Employee[]) {
   return employees.find((employee) => employee.department === match?.department) ?? employees.find((employee) => employee.status === "disponível") ?? employees[0];
 }
 
-export default function CentralPage() {
-  const { tasks, approvals, activities, employees, integrations, account, backendEnabled, delegateTask, resolveApproval, runAnaAnalysis } = useDemo();
+export default function OverviewPage() {
+  const demo = useDemo();
+  const { ready, account, employees, backendEnabled, delegateTask, resolveApproval, runAnaAnalysis } = demo;
   const [command, setCommand] = useState("");
-  const hired = employees.filter((employee) => employee.hired);
-  const impact = buildCrewImpactSummary({ employees, tasks, approvals, activities, integrations });
-  const pendingApprovals = approvals.filter((approval) => approval.status === "pendente");
-  const activeTasks = tasks.filter((task) => ["executando", "planejando", "aguardando ferramenta"].includes(task.status));
-  const completedTasks = impact.tasksExecuted;
-  const activeEmployees = hired.filter((employee) => employee.status === "trabalhando").length;
-  const today = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "long" }).format(new Date());
+  const overview = buildOverview(demo);
 
-  const departments = (() => {
-    const grouped = new Map<string, Employee[]>();
-    hired.forEach((employee) => grouped.set(employee.department, [...(grouped.get(employee.department) ?? []), employee]));
-    return Array.from(grouped.entries()).map(([name, members]) => ({
-      name,
-      members,
-      performance: Math.round(members.reduce((total, member) => total + member.performance, 0) / members.length),
-    }));
-  })();
+  if (!ready) return <OverviewSkeleton />;
 
-  function submitCommand(event: React.FormEvent) {
+  const firstName = account.name.trim().split(/\s+/)[0] ?? "";
+  const employeeById = (id: string) => employees.find((employee) => employee.id === id);
+
+  function submit(event: React.FormEvent) {
     event.preventDefault();
     const prompt = command.trim();
     if (!prompt) return;
-    const employee = chooseEmployee(prompt, hired);
+    const employee = chooseEmployee(prompt, overview.hired);
     if (!employee) return;
     if (!backendEnabled && employee.id === "ana") runAnaAnalysis();
     else delegateTask({ employeeId: employee.id, title: prompt.slice(0, 90), description: prompt, priority: "média", requiresApproval: true });
     setCommand("");
   }
 
-  return <div className="crew-dashboard">
-    <header className="crew-welcome">
-      <div>
-        <div className="crew-live"><i /> Central da Empresa <span>•</span> {account.organization}</div>
-        <h1>Bom dia, {account.name.split(" ")[0]}.</h1>
-        <p>Sua equipe digital já está em movimento. Aqui está o que merece sua atenção.</p>
-      </div>
-      <div className="crew-date"><CalendarDays size={15} /><span><small>Hoje</small>{today}</span></div>
-    </header>
+  return (
+    <div className="am-overview">
+      <header className="am-overview__intro">
+        <p className="am-overview__org">{account.organization}</p>
+        <h1 className="am-overview__title">{greetingFor(new Date().getHours())}{firstName ? `, ${firstName}` : ""}.</h1>
+        <p className="am-overview__lead">Acompanhe o que sua equipe digital está fazendo e decida o que precisa da sua aprovação.</p>
+      </header>
 
-    {!backendEnabled && <Link href="/financeiro" className="local-mvp-entry"><span><TestTube2 size={17} /></span><div><strong>Abrir Financeiro</strong><small>Organize documentos, acompanhe contas e valide as análises da Ana.</small></div><ArrowRight size={15} /></Link>}
+      {!backendEnabled && (
+        <Link href="/financeiro" className="am-card am-card--interactive am-overview__local">
+          <ReceiptText size={18} aria-hidden="true" />
+          <span><strong>Abrir Financeiro</strong><small>Organize documentos, acompanhe contas e valide as análises da Ana.</small></span>
+          <ArrowRight size={16} aria-hidden="true" />
+        </Link>
+      )}
 
-    <section className="crew-command-card">
-      <div className="crew-command-intro"><span><Sparkles size={16} /></span><div><strong>O que sua equipe deve fazer?</strong><small>Descreva um objetivo. A CrewOS escolhe a pessoa certa e organiza o trabalho.</small></div></div>
-      <form className="crew-command" onSubmit={submitCommand}>
-        <Command size={17} />
-        <input aria-label="Delegar uma tarefa para a equipe" value={command} onChange={(event) => setCommand(event.target.value)} placeholder="Ex: verifique os clientes com pagamentos atrasados..." />
-        <button type="submit" disabled={!command.trim()} aria-label="Enviar delegação"><CornerDownLeft size={16} /></button>
-      </form>
-      <div className="crew-suggestions"><span>Sugestões</span>{quickDelegations.map((suggestion) => <button key={suggestion} onClick={() => setCommand(suggestion)}>{suggestion}</button>)}</div>
-    </section>
+      {overview.hired.length > 0 && (
+        <Card className="am-overview__composer">
+          <form onSubmit={submit}>
+            <label htmlFor="overview-command" className="am-overview__composer-label">O que sua equipe deve fazer?</label>
+            <p id="overview-command-hint" className="am-overview__composer-hint">A tarefa vai para o funcionário da área citada e só avança com a sua aprovação.</p>
+            <div className="am-overview__composer-row">
+              <input id="overview-command" className="am-input" aria-describedby="overview-command-hint" value={command} onChange={(event) => setCommand(event.target.value)} placeholder="Ex.: verifique os clientes com pagamentos atrasados" />
+              <Button type="submit" disabled={!command.trim()} trailingIcon={<CornerDownLeft size={15} aria-hidden="true" />}>Delegar</Button>
+            </div>
+            <div className="am-overview__suggestions">
+              <span>Sugestões</span>
+              {suggestions.map((suggestion) => <button type="button" key={suggestion} onClick={() => setCommand(suggestion)}>{suggestion}</button>)}
+            </div>
+          </form>
+        </Card>
+      )}
 
-    <section className="crew-metric-strip">
-      <article><span className="crew-metric-icon"><BadgeCheck size={17} /></span><div><small>Concluídas esta semana</small><strong>{completedTasks}</strong><em><TrendingUp size={11} /> +{Math.max(1, Math.round(completedTasks * 0.18))}%</em></div></article>
-      <article><span className="crew-metric-icon"><Zap size={17} /></span><div><small>Em andamento</small><strong>{activeTasks.length}</strong><em>{activeEmployees} agentes ativos</em></div></article>
-      <article><span className="crew-metric-icon"><Clock3 size={17} /></span><div><small>Tempo economizado</small><strong>{Math.round(impact.timeSavedMinutes / 60)}h</strong><em>{impact.timeSavedMinutes} min protegidos</em></div></article>
-      <article><span className="crew-metric-icon"><CircleDollarSign size={17} /></span><div><small>Valor protegido</small><strong>{currency(impact.moneyRecoveredOrProtected)}</strong><em>{impact.pendingDecisions} decisões pendentes</em></div></article>
-    </section>
+      <section className="am-overview__metrics" aria-label="Indicadores">
+        <Metric label="Funcionários contratados" value={overview.hired.length} detail={overview.workingNow ? plural(overview.workingNow, "trabalhando agora", "trabalhando agora") : "Nenhum trabalhando agora"} />
+        <Metric label="Tarefas em andamento" value={overview.inProgress.length} detail={overview.waitingDecision ? plural(overview.waitingDecision, "outra aguarda decisão", "outras aguardam decisão") : "Recebidas, em planejamento ou execução"} />
+        <Metric label="Aprovações pendentes" value={overview.pendingApprovals.length} detail="Dependem da sua decisão" emphasis={overview.pendingApprovals.length > 0} />
+        <Metric label="Tarefas concluídas" value={overview.completed} detail={overview.failed ? plural(overview.failed, "falhou", "falharam") : "Registradas no painel"} />
+      </section>
 
-    <section className="crew-primary-grid">
-      <article className="crew-panel crew-team-panel">
-        <div className="crew-panel-head"><div><span className="crew-kicker"><Bot size={13} /> Operação ao vivo</span><h2>Sua equipe agora</h2></div><Link href="/equipe">Ver equipe <ArrowRight size={13} /></Link></div>
-        <div className="crew-agent-list">
-          {hired.map((employee) => <Link href={`/equipe/${employee.id}`} className="crew-agent" key={employee.id}>
-            <Avatar initials={employee.initials} color={employee.color} size="md" status={employee.status} />
-            <div className="crew-agent-info"><strong>{employee.name}</strong><small>{employee.role}</small><p>{employee.currentTask}</p></div>
-            <div className="crew-agent-performance"><span>{employee.performance}%</span><i><b style={{ width: `${employee.performance}%` }} /></i></div>
-            <ChevronRight size={15} />
-          </Link>)}
+      <div className="am-overview__grid">
+        <div className="am-overview__column">
+          <Card>
+            <CardHeader as="h2" title="Funcionários contratados" actions={<Link className={buttonClassName({ variant: "ghost", size: "sm" })} href="/equipe">Ver equipe</Link>} />
+            {overview.hired.length ? (
+              <ul className="am-overview__list">
+                {overview.hired.map((employee) => (
+                  <li key={employee.id}>
+                    <Link href={`/equipe/${employee.id}`} className="am-overview__row">
+                      <CharacterPortrait name={employee.name} employeeStatus={employee.status} />
+                      <span className="am-overview__row-text"><strong>{employee.name}</strong><small>{employee.role}{employee.currentTask ? ` · ${employee.currentTask}` : ""}</small></span>
+                      <StatusBadge status={employee.status} />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : <EmptyState icon={<UsersRound size={20} />} title="Nenhum funcionário contratado" description="Escolha no catálogo quem vai assumir a primeira rotina." action={<Link className={buttonClassName({ size: "sm" })} href="/store">Ver catálogo</Link>} />}
+          </Card>
+
+          <Card>
+            <CardHeader as="h2" title="Tarefas em andamento" actions={<Link className={buttonClassName({ variant: "ghost", size: "sm" })} href="/delegacoes">Ver delegações</Link>} />
+            {overview.inProgress.length ? (
+              <ul className="am-overview__list">
+                {overview.inProgress.slice(0, 6).map((task) => {
+                  const employee = employeeById(task.employeeId);
+                  return (
+                    <li key={task.id} className="am-overview__row">
+                      {employee ? <CharacterPortrait name={employee.name} size="sm" /> : <ClipboardList size={18} aria-hidden="true" />}
+                      <span className="am-overview__row-text"><strong>{task.title}</strong><small>{employee?.name ?? "Equipe"}{task.dueAt ? ` · ${task.dueAt}` : ""}</small></span>
+                      <StatusBadge status={task.status} />
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : <EmptyState icon={<ClipboardList size={20} />} title="Nenhuma tarefa em andamento" description={overview.hired.length ? "Delegue um objetivo acima ou crie uma delegação detalhada." : "As tarefas aparecem aqui quando você delegar trabalho para a equipe."} action={overview.hired.length ? <Link className={buttonClassName({ variant: "secondary", size: "sm" })} href="/delegacoes?nova=1">Nova delegação</Link> : undefined} />}
+          </Card>
         </div>
-        <Link href="/store" className="crew-add-agent"><Plus size={14} /> Adicionar funcionário digital</Link>
-      </article>
 
-      <aside className="crew-panel crew-attention-panel">
-        <div className="crew-panel-head"><div><span className="crew-kicker warning"><MoonStar size={13} /> Sua decisão</span><h2>Precisa de você</h2></div><span className="crew-count">{pendingApprovals.length}</span></div>
-        {pendingApprovals.length > 0 ? <div className="crew-approval-list">{pendingApprovals.slice(0, 3).map((approval) => {
-          const employee = employees.find((item) => item.id === approval.employeeId);
-          return <div className="crew-approval" key={approval.id}>
-            <div className="crew-approval-meta">{employee && <Avatar initials={employee.initials} color={employee.color} size="sm" />}<span><strong>{employee?.name}</strong><small>{approval.requestedAt}</small></span></div>
-            <h3>{approval.title}</h3><p>{approval.impact}</p>
-            {approval.amount && <div className="crew-approval-value"><span>Valor envolvido</span><strong>{currency(approval.amount)}</strong></div>}
-            <div className="crew-approval-actions"><Link href="/aprovacoes">Revisar</Link>{!approval.externalActionId && <button onClick={() => resolveApproval(approval.id, "aprovada")}><Check size={13} /> Aprovar</button>}</div>
-          </div>;
-        })}</div> : <div className="crew-clear-state"><BadgeCheck size={22} /><strong>Tudo em dia</strong><p>Nenhuma decisão aguardando você.</p></div>}
-        <Link href="/aprovacoes" className="crew-panel-footer">Ver todas as aprovações <ArrowRight size={13} /></Link>
-      </aside>
-    </section>
+        <div className="am-overview__column">
+          <Card>
+            <CardHeader as="h2" title="Aprovações pendentes" actions={<Link className={buttonClassName({ variant: "ghost", size: "sm" })} href="/aprovacoes">Ver todas</Link>} />
+            {overview.pendingApprovals.length ? (
+              <ul className="am-overview__list">
+                {overview.pendingApprovals.slice(0, 4).map((approval) => {
+                  const employee = employeeById(approval.employeeId);
+                  return (
+                    <li key={approval.id} className="am-overview__approval">
+                      <div className="am-overview__approval-head">
+                        {employee && <CharacterPortrait name={employee.name} size="sm" />}
+                        <span className="am-overview__row-text"><strong>{approval.title}</strong><small>{employee?.name ?? "Equipe"} · {approval.requestedAt}</small></span>
+                        <Badge tone={RISK_TONE[approval.risk]}>Risco {approval.risk}</Badge>
+                      </div>
+                      {approval.impact && <p>{approval.impact}</p>}
+                      <div className="am-overview__approval-foot">
+                        {typeof approval.amount === "number" && <span className="am-overview__amount">{currency(approval.amount)}</span>}
+                        <Link className={buttonClassName({ variant: "secondary", size: "sm" })} href="/aprovacoes">Revisar</Link>
+                        {!approval.externalActionId && <Button size="sm" leadingIcon={<Check size={14} aria-hidden="true" />} onClick={() => resolveApproval(approval.id, "aprovada")}>Aprovar</Button>}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : <EmptyState icon={<BadgeCheck size={20} />} title="Nenhuma decisão aguardando você" description="Quando um funcionário precisar da sua aprovação, o pedido aparece aqui." />}
+          </Card>
 
-    <section className="crew-secondary-grid">
-      <article className="crew-panel crew-feed-panel">
-        <div className="crew-panel-head"><div><span className="crew-kicker"><Activity size={13} /> Tempo real</span><h2>Fluxo de atividade</h2></div><Link href="/atividades">Histórico <ArrowRight size={13} /></Link></div>
-        <div className="crew-feed">{activities.slice(0, 6).map((item) => {
-          const employee = employees.find((candidate) => candidate.id === item.employeeId);
-          return <div className="crew-feed-item" key={item.id}><span className={`crew-event-dot ${item.type}`} /><div>{employee && <strong>{employee.name}</strong>} <span>{item.title.toLocaleLowerCase("pt-BR")}</span><p>{item.description}</p></div><time>{item.createdAt}</time></div>;
-        })}</div>
-      </article>
+          <Card>
+            <CardHeader as="h2" title="Atividades recentes" actions={<Link className={buttonClassName({ variant: "ghost", size: "sm" })} href="/atividades">Histórico</Link>} />
+            {overview.recentActivities.length ? (
+              <ol className="am-overview__list am-overview__feed">
+                {overview.recentActivities.map((activity) => {
+                  const employee = activity.employeeId ? employeeById(activity.employeeId) : undefined;
+                  return (
+                    <li key={activity.id}>
+                      <span className="am-overview__row-text"><strong>{employee ? `${employee.name}: ` : ""}{activity.title}</strong>{activity.description && <small>{activity.description}</small>}</span>
+                      <time>{activity.createdAt}</time>
+                    </li>
+                  );
+                })}
+              </ol>
+            ) : <EmptyState icon={<History size={20} />} title="Nenhuma atividade registrada" description="O histórico mostra o que cada funcionário fez, com data e contexto." />}
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+}
 
-      <article className="crew-panel crew-departments-panel">
-        <div className="crew-panel-head"><div><span className="crew-kicker"><Layers3 size={13} /> Departamentos</span><h2>Performance da empresa</h2></div></div>
-        <div className="crew-departments">{departments.map((department) => <div className="crew-department" key={department.name}><div><span>{department.name}</span><small>{department.members.length} {department.members.length === 1 ? "agente" : "agentes"}</small></div><i><b style={{ width: `${department.performance}%` }} /></i><strong>{department.performance}%</strong></div>)}</div>
-        <div className="crew-company-score"><span><Users size={16} /></span><div><small>Eficiência geral</small><strong>{hired.length ? Math.round(hired.reduce((sum, employee) => sum + employee.performance, 0) / hired.length) : 0}%</strong></div><em>Excelente</em></div>
-      </article>
+function Metric({ label, value, detail, emphasis }: { label: string; value: number; detail: string; emphasis?: boolean }) {
+  return (
+    <Card className="am-overview__metric">
+      <span className="am-overview__metric-label">{label}</span>
+      <strong className="am-overview__metric-value" data-emphasis={emphasis ? "true" : undefined}>{value}</strong>
+      <span className="am-overview__metric-detail">{detail}</span>
+    </Card>
+  );
+}
 
-      {backendEnabled && <article className="crew-panel crew-schedule-panel">
-        <div className="crew-panel-head"><div><span className="crew-kicker"><CalendarDays size={13} /> Automático</span><h2>Próximas execuções</h2></div></div>
-        <div className="crew-schedule">{schedules.map((schedule) => <div key={schedule.time + schedule.label}><time>{schedule.time}</time><i style={{ "--schedule-tone": schedule.tone } as React.CSSProperties} /><span><strong>{schedule.label}</strong><small>{schedule.owner}</small></span></div>)}</div>
-        <Link href="/rotinas" className="crew-panel-footer">Gerenciar rotinas <ArrowRight size={13} /></Link>
-      </article>}
-    </section>
-  </div>;
+function OverviewSkeleton() {
+  return (
+    <div className="am-overview" aria-busy="true">
+      <p className="am-sr-only" role="status">Carregando a visão geral</p>
+      <div className="am-overview__intro"><span className="am-shell-skeleton" style={{ width: 160 }} /><span className="am-shell-skeleton" style={{ width: 280, height: 28 }} /></div>
+      <div className="am-overview__metrics">{[0, 1, 2, 3].map((index) => <Card key={index} className="am-overview__metric"><span className="am-shell-skeleton" /><span className="am-shell-skeleton" style={{ width: 48, height: 28 }} /></Card>)}</div>
+    </div>
+  );
 }

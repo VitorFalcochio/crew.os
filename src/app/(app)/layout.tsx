@@ -1,10 +1,12 @@
+import type { Metadata } from "next";
 import { DemoProvider } from "@/features/demo/demo-provider";
-import { Sidebar } from "@/components/layout/sidebar";
-import { Topbar } from "@/components/layout/topbar";
-import { MobileNav } from "@/components/layout/mobile-nav";
+import { AppShell } from "@/components/shell/app-shell";
 import { redirect } from "next/navigation";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { AuthenticationError, OrganizationAccessError, requireOrganization } from "@/lib/auth/session";
+
+// `absolute`: o layout raiz ainda usa o modelo "%s · CrewOS" (landing). O título por rota é aplicado pelo AppShell.
+export const metadata: Metadata = { title: { absolute: "Afterme", template: "%s · Afterme" } };
 
 export default async function ProductLayout({ children }: { children: React.ReactNode }) {
   if (isSupabaseConfigured()) {
@@ -15,5 +17,5 @@ export default async function ProductLayout({ children }: { children: React.Reac
       throw error;
     }
   }
-  return <DemoProvider><div className="app-shell"><Sidebar /><main className="main"><Topbar /><div className="content">{children}</div></main><MobileNav /></div></DemoProvider>;
+  return <DemoProvider><AppShell>{children}</AppShell></DemoProvider>;
 }
