@@ -5,7 +5,7 @@ import { ArrowUp, Menu, Paperclip, X } from "lucide-react";
 import { IconButton } from "@/design-system/components/button";
 import { CharacterPortrait } from "@/design-system/components/character";
 import { useShellMenu } from "@/components/shell/app-shell";
-import type { StoredChatMessage } from "@/features/conversation/chat-store";
+import type { ChatIntent, StoredChatMessage } from "@/features/conversation/chat-store";
 
 /* ------------------------------------------------------------------ barra superior */
 
@@ -86,7 +86,9 @@ const timeOf = (iso?: string) => (iso ? new Date(iso).toLocaleTimeString("pt-BR"
 export function ChatMessages({ messages, employee, replying }: { messages: StoredChatMessage[]; employee: { name: string; status?: string }; replying?: boolean }) {
   return (
     <>
-      {messages.map((message) => (
+      {messages.map((message) => message.from === "system" ? (
+        <li key={message.id} className="am-chat-msg" data-author="system"><p className="am-chat-msg__note">{message.text}</p></li>
+      ) : (
         <li key={message.id} className="am-chat-msg" data-author={message.from}>
           {message.from === "employee"
             ? <header className="am-chat-msg__head"><CharacterPortrait name={employee.name} size="xs" /><strong>{employee.name}</strong>{timeOf(message.at) && <time dateTime={message.at}>{timeOf(message.at)}</time>}</header>
@@ -101,5 +103,22 @@ export function ChatMessages({ messages, employee, replying }: { messages: Store
         </li>
       )}
     </>
+  );
+}
+
+/* ------------------------------------------------------------------ perguntar ou delegar */
+
+/** Perguntar (resposta na conversa) ou Delegar (vira tarefa). */
+export function IntentSwitch({ value, onChange }: { value: ChatIntent; onChange: (value: ChatIntent) => void }) {
+  return (
+    <fieldset className="am-chat-mode">
+      <legend className="am-sr-only">Tipo de mensagem</legend>
+      {([["ask", "Perguntar"], ["delegate", "Delegar"]] as const).map(([option, label]) => (
+        <label key={option}>
+          <input type="radio" name="am-chat-intent" value={option} checked={value === option} onChange={() => onChange(option)} />
+          <span>{label}</span>
+        </label>
+      ))}
+    </fieldset>
   );
 }

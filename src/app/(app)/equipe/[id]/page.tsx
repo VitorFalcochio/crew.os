@@ -13,7 +13,8 @@ import { getEmployeeCapabilities, type CapabilityStage } from "@/features/crew/c
 import { EmployeeChat } from "@/components/crew/employee-chat";
 import { EmployeePermissions } from "@/components/employees/employee-permissions";
 
-const tabs = ["Visão geral", "Funcionalidades", "Conversa", "Tarefas", "Memória", "Ferramentas", "Permissões", "Desempenho", "Atividades"];
+// "Desempenho" fica oculto até existirem métricas reais (decisão aprovada, CHAT_FIRST_STRATEGY.md §9).
+const tabs = ["Visão geral", "Funcionalidades", "Conversa", "Tarefas", "Memória", "Ferramentas", "Permissões", "Atividades"];
 
 const stageLabels: Record<CapabilityStage, string> = { available: "Disponível", validation: "Em validação", planned: "Planejada" };
 

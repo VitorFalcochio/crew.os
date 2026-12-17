@@ -7,9 +7,9 @@ import { UserPlus } from "lucide-react";
 import { buttonClassName } from "@/design-system/components/button";
 import { AftermeMark, EmptyState } from "@/design-system/components/identity";
 import { CharacterFigure, characterAsset, characterIdFor } from "@/design-system/components/character";
-import { ChatComposer, ChatTopbar } from "@/components/conversation/chat-ui";
+import { ChatComposer, ChatTopbar, IntentSwitch } from "@/components/conversation/chat-ui";
 import { useDemo } from "@/features/demo/demo-provider";
-import { queueOutgoingMessage } from "@/features/conversation/chat-store";
+import { queueOutgoingMessage, type ChatIntent } from "@/features/conversation/chat-store";
 import { chatSuggestionsFor } from "@/features/conversation/use-employee-chat";
 import { chatHref } from "@/features/shell/navigation";
 import type { Employee } from "@/types/domain";
@@ -21,17 +21,18 @@ export default function NewConversationPage() {
   const { ready, employees, approvals } = useDemo();
   const hired = employees.filter((employee) => employee.hired);
   const [selected, setSelected] = useState<string>();
+  const [intent, setIntent] = useState<ChatIntent>("ask");
   const target = hired.find((employee) => employee.id === selected) ?? hired[0];
   const pending = approvals.filter((approval) => approval.status === "pendente").length;
 
-  function start(employee: Employee, text: string) {
-    queueOutgoingMessage({ employeeId: employee.id, text, intent: "ask" });
+  function start(employee: Employee, text: string, as: ChatIntent = "ask") {
+    queueOutgoingMessage({ employeeId: employee.id, text, intent: as });
     router.push(chatHref(employee));
   }
 
   return (
     <>
-      <ChatTopbar><h1>Nova conversa</h1></ChatTopbar>
+      <ChatTopbar>{ready && target ? <p className="am-chat-topbar__title">Nova conversa</p> : <h1>Nova conversa</h1>}</ChatTopbar>
       {!ready ? (
         <div className="am-chat-skeleton" aria-busy="true"><span /><span /><span /><span className="am-sr-only">Carregando</span></div>
       ) : !target ? (
@@ -49,11 +50,13 @@ export default function NewConversationPage() {
             {characterAsset(characterIdFor(target.name), "waving") ? <CharacterFigure name={target.name} pose="waving" height={150} /> : <AftermeMark size={30} />}
             <h1 id="am-chat-new-title">O que precisa ser feito?</h1>
             <ChatComposer
-              placeholder={`Pergunte ou peça algo para ${target.name}…`}
+              placeholder={intent === "delegate" ? `Descreva a tarefa para ${target.name}…` : `Pergunte algo para ${target.name}…`}
+              submitLabel={intent === "delegate" ? "Delegar tarefa" : "Enviar"}
               autoFocus
               attachments="Anexe arquivos dentro da conversa com o funcionário"
-              onSubmit={(text) => start(target, text)}
+              onSubmit={(text) => start(target, text, intent)}
             >
+              <IntentSwitch value={intent} onChange={setIntent} />
               <label className="am-chat-select">
                 <span>Para</span>
                 <select value={target.id} onChange={(event) => setSelected(event.target.value)} aria-label="Funcionário">

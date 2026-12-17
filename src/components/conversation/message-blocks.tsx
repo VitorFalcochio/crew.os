@@ -54,9 +54,12 @@ const RENDERERS: { [K in MessageBlockKind]: Renderer<K> } = {
   task: (block) => (
     <section className="am-block" aria-label={`Tarefa: ${block.title}`}>
       <header className="am-block__head"><strong>{block.title}</strong><StatusBadge status={block.status} /></header>
-      <ol className="am-block-steps">
-        {block.steps.map((step) => <li key={step.label} data-state={step.state}>{STEP_ICON[step.state]}<span>{step.label}</span><span className="am-sr-only">, {STEP_LABEL[step.state]}</span></li>)}
-      </ol>
+      {block.steps.length > 0 && (
+        <ol className="am-block-steps">
+          {block.steps.map((step) => <li key={step.label} data-state={step.state}>{STEP_ICON[step.state]}<span>{step.label}</span><span className="am-sr-only">, {STEP_LABEL[step.state]}</span></li>)}
+        </ol>
+      )}
+      {block.detail && <p className="am-block__body">{block.detail}</p>}
     </section>
   ),
 
@@ -74,7 +77,12 @@ const RENDERERS: { [K in MessageBlockKind]: Renderer<K> } = {
           <div><dt>Impacto</dt><dd>{block.impact}</dd></div>
           {block.amount !== undefined && <div><dt>Valor</dt><dd>{brl(block.amount)}</dd></div>}
         </dl>
-        {pending && (
+        {pending && block.reviewHref && (
+          <div className="am-block__actions">
+            <Link href={block.reviewHref} className="am-block__review">Revisar e decidir <ArrowUpRight size={13} aria-hidden="true" /></Link>
+          </div>
+        )}
+        {pending && !block.reviewHref && (
           <div className="am-block__actions">
             <Button size="sm" onClick={() => decide?.(block.approvalId, "aprovada")} disabled={!decide}>Aprovar</Button>
             <Button size="sm" variant="secondary" onClick={() => decide?.(block.approvalId, "ajuste solicitado")} disabled={!decide}>Pedir ajuste</Button>

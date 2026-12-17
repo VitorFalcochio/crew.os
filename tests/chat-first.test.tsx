@@ -102,3 +102,36 @@ test("nova conversa: mensagem entregue uma única vez e só ao funcionário cert
   assert.equal(takeOutgoingMessage("ana")?.text, "Oi");
   assert.equal(takeOutgoingMessage("ana"), undefined, "recarregar ou voltar não reenvia");
 });
+
+// ------------------------------------------------------------------ trabalho na conversa (etapa B)
+
+test("conversa: só tarefas e aprovações reais do próprio funcionário, sem duplicar", async () => {
+  const { employeeWorkBlocks, attachmentSupport } = await import("../src/features/conversation/work");
+  const task = (id: string, employeeId: string, status: string, result?: string) => ({ id, employeeId, title: id, description: "", priority: "média", status, dueAt: "", requiresApproval: true, createdAt: "", result }) as never;
+  const approval = (id: string, employeeId: string, taskId: string, status: string, externalActionId?: string) => ({ id, taskId, employeeId, title: id, description: "d", impact: "i", risk: "médio", status, amount: 10, externalActionId, requestedAt: "" }) as never;
+  const blocks = employeeWorkBlocks(
+    "ana",
+    [task("t1", "ana", "executando"), task("t2", "ana", "aguardando aprovação"), task("t3", "ana", "concluída"), task("t4", "ana", "falhou", "Gmail desconectado"), task("t5", "carlos", "executando")],
+    [approval("a1", "ana", "t2", "pendente", "act-1"), approval("a2", "ana", "t9", "aprovada"), approval("a3", "carlos", "t5", "pendente")],
+  );
+  assert.deepEqual(blocks.map((block) => `${block.kind}:${block.kind === "approval" ? block.approvalId : block.kind === "task" ? block.taskId : ""}`), ["approval:a1", "task:t1", "task:t4"]);
+  const a1 = blocks[0];
+  assert.ok(a1.kind === "approval" && a1.reviewHref === "/aprovacoes", "e-mail externo é decidido na tela de aprovações");
+  const t4 = blocks[2];
+  assert.ok(t4.kind === "task" && t4.detail === "Gmail desconectado", "motivo real da falha");
+  assert.equal(attachmentSupport({ department: "Financeiro" }, false), true);
+  assert.match(String(attachmentSupport({ department: "Financeiro" }, true)), /Fase 2/);
+  assert.match(String(attachmentSupport({ department: "Compras" }, false)), /Financeiro/);
+});
+
+test("conversa: aprovação de e-mail externo mostra 'Revisar e decidir', não botões de decisão", () => {
+  const html = renderToStaticMarkup(<MessageBlocks blocks={[{ ...SAMPLE.approval, reviewHref: "/aprovacoes" } as MessageBlock]} actions={{ onApprovalDecision: () => {} }} />);
+  assert.match(html, /href="\/aprovacoes"/);
+  assert.doesNotMatch(html, />Aprovar</);
+});
+
+test("perfil antigo: aba Desempenho oculta (métricas do seed)", () => {
+  const page = readFileSync("src/app/(app)/equipe/[id]/page.tsx", "utf8");
+  const tabs = page.match(/const tabs = \[([^\]]+)\]/)?.[1] ?? "";
+  assert.ok(tabs.includes("Conversa") && !tabs.includes("Desempenho"));
+});

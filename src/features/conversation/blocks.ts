@@ -34,7 +34,16 @@ export type MessageBlock =
       /** Resumo opcional abaixo da tabela (ex.: total). */
       footer?: string;
     }
-  | { kind: "task"; taskId: string; title: string; status: TaskStatus; steps: { label: string; state: StepState }[] }
+  | {
+      kind: "task";
+      taskId: string;
+      title: string;
+      status: TaskStatus;
+      /** Passos registrados pelo runtime (task_steps). Vazio quando ainda não há. */
+      steps: { label: string; state: StepState }[];
+      /** Resultado ou motivo da falha, como o runtime registrou. */
+      detail?: string;
+    }
   | {
       kind: "approval";
       approvalId: string;
@@ -44,6 +53,8 @@ export type MessageBlock =
       risk: Approval["risk"];
       status: Approval["status"];
       amount?: number;
+      /** Ações externas (e-mails) são revisadas na tela própria antes de decidir. */
+      reviewHref?: string;
     }
   | { kind: "evidence"; items: EvidenceItem[] }
   | { kind: "report"; title: string; summary: string; href?: string }

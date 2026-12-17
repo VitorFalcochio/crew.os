@@ -25,6 +25,13 @@
 .am-theme .am-block__link { display: inline-flex; align-items: center; gap: 4px; font-size: var(--am-text-sm); color: var(--am-text); text-decoration: none; }
 .am-theme .am-block__link:hover { text-decoration: underline; }
 
+.am-theme .am-block__review {
+  display: inline-flex; align-items: center; gap: 4px; height: var(--am-control-sm, 32px); padding: 0 var(--am-space-3);
+  border-radius: var(--am-radius-md); background: var(--am-primary); color: var(--am-on-primary);
+  font-size: var(--am-text-sm); font-weight: var(--am-weight-medium); text-decoration: none;
+}
+.am-theme .am-block__review:hover { background: var(--am-primary-hover); }
+
 /* tabela: a borda vem do bloco */
 .am-theme .am-block--table { padding: 0; overflow: hidden; gap: 0; }
 .am-theme .am-block--table .am-table-wrap { border: 0; border-radius: 0; }

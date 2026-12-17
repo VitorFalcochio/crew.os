@@ -16,7 +16,8 @@ export const CHAT_CHANGE_EVENT = "crewos:chats-change";
 
 export interface StoredChatMessage {
   id: string;
-  from: "user" | "employee";
+  /** "system": aviso do produto (ex.: resultado de um processamento real), nunca fala do funcionário. */
+  from: "user" | "employee" | "system";
   text: string;
   /** ISO. Ausente em mensagens gravadas antes do Chat First. */
   at?: string;

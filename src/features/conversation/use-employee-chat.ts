@@ -61,7 +61,7 @@ export function useEmployeeChat(employee: Employee) {
     if ((!trimmed && !attachmentName) || replying) return;
     const sent = `${trimmed}${attachmentName ? `${trimmed ? " · " : ""}Anexo: ${attachmentName}` : ""}`;
     const userMessage: StoredChatMessage = { id: crypto.randomUUID(), from: "user", text: sent, at: new Date().toISOString() };
-    const recentHistory = messages.slice(-12).map(({ from, text: historyText }) => ({ from, text: historyText }));
+    const recentHistory = messages.filter((item) => item.from !== "system").slice(-12).map(({ from, text: historyText }) => ({ from, text: historyText }));
     setMessages((current) => [...current, userMessage]);
     setReplying(true);
     const chatState = { tasks, approvals, financialAccounts, financialBalances, financialEntries, financialDocuments, procurementRequests, supplierQuotes };
