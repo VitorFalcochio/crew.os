@@ -30,7 +30,7 @@ body {
   margin: 0;
   background: radial-gradient(circle at 78% -10%, rgba(239, 255, 61, .045), transparent 27rem), var(--bg);
   color: var(--text);
-  font-family: var(--font-sora), Arial, Helvetica, sans-serif;
+  font-family: var(--am-font-geist), Arial, Helvetica, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 
