@@ -168,6 +168,7 @@ Todas as demais rotas continuam acessíveis: departamentos pelo painel de contex
 - **Painel de contexto fechado por padrão**; coluna de conversa de 760px; layout imersivo (sem cabeçalho de página) em `/chat*` e `/pendencias`.
 - **Histórico** na barra lateral filtrado pelos funcionários da organização atual; conversas de outros funcionários ou de outra empresa no mesmo navegador não aparecem.
 - **Personagens:** `AFTERME_CHARACTERS` tem os seis oficiais (Ana, Lucas, Sofia, Carlos, Júlia, Marta) com quatro poses (`avatar`, `portrait`, `fullBody`, `waving`) em `public/characters/<id>/`. Sem arquivo, o retrato mostra o espaço reservado e as figuras de corpo inteiro não aparecem.
+- **Mensagens:** sem retrato, nome ou horário visíveis; o autor fica só para leitores de tela e o horário aparece ao passar o mouse sobre a mensagem. A Nova conversa não mostra figura de personagem.
 - **Desempenho** saiu das abas do perfil do funcionário (sem métricas reais).
 
 ### Validação

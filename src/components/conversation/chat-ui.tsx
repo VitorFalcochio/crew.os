@@ -3,7 +3,6 @@
 import { useRef, useState, type ReactNode } from "react";
 import { ArrowUp, Menu, Paperclip, X } from "lucide-react";
 import { IconButton } from "@/design-system/components/button";
-import { CharacterPortrait } from "@/design-system/components/character";
 import { useShellMenu } from "@/components/shell/app-shell";
 import type { ChatIntent, StoredChatMessage } from "@/features/conversation/chat-store";
 
@@ -90,15 +89,14 @@ export function ChatMessages({ messages, employee, replying }: { messages: Store
         <li key={message.id} className="am-chat-msg" data-author="system"><p className="am-chat-msg__note">{message.text}</p></li>
       ) : (
         <li key={message.id} className="am-chat-msg" data-author={message.from}>
-          {message.from === "employee"
-            ? <header className="am-chat-msg__head"><CharacterPortrait name={employee.name} size="xs" /><strong>{employee.name}</strong>{timeOf(message.at) && <time dateTime={message.at}>{timeOf(message.at)}</time>}</header>
-            : <span className="am-sr-only">Você{timeOf(message.at) ? `, ${timeOf(message.at)}` : ""}:</span>}
+          {/* Autor só para leitores de tela; o horário aparece ao passar o mouse sobre a mensagem. */}
+          <span className="am-sr-only">{message.from === "employee" ? employee.name : "Você"}:</span>
           <p className="am-chat-msg__text">{message.text}</p>
+          {timeOf(message.at) && <time className="am-chat-msg__time" dateTime={message.at}>{timeOf(message.at)}</time>}
         </li>
       ))}
       {replying && (
         <li className="am-chat-msg" data-author="employee" aria-label={`${employee.name} está respondendo`}>
-          <header className="am-chat-msg__head"><CharacterPortrait name={employee.name} size="xs" /><strong>{employee.name}</strong></header>
           <p className="am-chat-msg__typing" aria-hidden="true"><i /><i /><i /></p>
         </li>
       )}

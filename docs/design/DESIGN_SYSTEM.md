@@ -229,10 +229,10 @@ O elenco fica em `src/design-system/components/character.tsx` (`AFTERME_CHARACTE
 
 | Pose | Arquivo | Onde aparece |
 |---|---|---|
-| `avatar` | `public/characters/<id>/avatar.webp` (1:1) | sidebar, mensagens, listas |
+| `avatar` | `public/characters/<id>/avatar.webp` (1:1) | sidebar, topo da conversa, listas |
 | `portrait` | `public/characters/<id>/portrait.webp` (1:1) | painel de contexto, perfil |
 | `fullBody` | `public/characters/<id>/full-body.webp` | contratação |
-| `waving` | `public/characters/<id>/waving.webp` | Nova conversa |
+| `waving` | `public/characters/<id>/waving.webp` | reservado (a Nova conversa fica sem figura, por decisão de design) |
 
 Para ativar: copie o arquivo e registre o caminho em `assets` (por exemplo `assets: { avatar: characterAssetPath("ana", "avatar") }`). Sem arquivo, avatar e retrato mostram um espaço reservado identificado e as figuras simplesmente não aparecem. Nenhuma imagem deve ser gerada ou alterada pelo código.
 

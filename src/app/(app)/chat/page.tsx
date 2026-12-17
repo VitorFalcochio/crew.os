@@ -5,8 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { UserPlus } from "lucide-react";
 import { buttonClassName } from "@/design-system/components/button";
-import { AftermeMark, EmptyState } from "@/design-system/components/identity";
-import { CharacterFigure, characterAsset, characterIdFor } from "@/design-system/components/character";
+import { EmptyState } from "@/design-system/components/identity";
 import { ChatComposer, ChatTopbar, IntentSwitch } from "@/components/conversation/chat-ui";
 import { useDemo } from "@/features/demo/demo-provider";
 import { queueOutgoingMessage, type ChatIntent } from "@/features/conversation/chat-store";
@@ -48,8 +47,7 @@ export default function NewConversationPage() {
       ) : (
         <section className="am-chat-new" aria-labelledby="am-chat-new-title">
           <div className="am-chat-new__inner">
-            {characterAsset(characterIdFor(target.name), "waving") ? <CharacterFigure className="am-chat-new__figure" name={target.name} pose="waving" height={168} /> : <AftermeMark size={30} />}
-            <h1 id="am-chat-new-title">O que precisa ser feito?</h1>
+                        <h1 id="am-chat-new-title">O que precisa ser feito?</h1>
             <ChatComposer
               placeholder={intent === "delegate" ? `Descreva a tarefa para ${target.name}…` : `Pergunte algo para ${target.name}…`}
               submitLabel={intent === "delegate" ? "Delegar tarefa" : "Enviar"}

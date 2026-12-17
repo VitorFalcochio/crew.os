@@ -62,7 +62,6 @@
 .am-shell .am-chat-new { flex: 1; overflow-y: auto; display: grid; place-items: center; padding: var(--am-space-8) var(--am-space-6); }
 .am-shell .am-chat-new__inner { width: min(100%, var(--am-chat-measure)); display: grid; gap: var(--am-space-5); justify-items: center; margin-top: -6vh; }
 .am-shell .am-chat-new__inner > .am-logo__mark { color: var(--am-text); }
-.am-shell .am-chat-new__figure { display: block; border-radius: var(--am-radius-xl); border: var(--am-border-width) solid var(--am-border-subtle); background: #f1f1ef; }
 .am-shell .am-chat-new h1 {
   margin: 0; text-align: center; font-family: var(--am-font-sans); letter-spacing: var(--am-tracking-tight);
   font-size: var(--am-text-3xl); line-height: var(--am-leading-3xl); font-weight: var(--am-weight-semibold); color: var(--am-text);
@@ -85,9 +84,9 @@
   display: grid; align-content: start; gap: var(--am-space-7, 28px);
 }
 .am-shell .am-chat-msg { display: grid; gap: var(--am-space-2); min-width: 0; }
-.am-shell .am-chat-msg__head { display: flex; align-items: center; gap: var(--am-space-2); font-size: var(--am-text-sm); }
-.am-shell .am-chat-msg__head strong { font-weight: var(--am-weight-semibold); color: var(--am-text); }
-.am-shell .am-chat-msg__head time { font-size: var(--am-text-xs); color: var(--am-text-tertiary); }
+.am-shell .am-chat-msg { gap: var(--am-space-1); }
+.am-shell .am-chat-msg__time { font-size: var(--am-text-xs); color: var(--am-text-tertiary); opacity: 0; transition: opacity var(--am-duration-fast, 120ms) ease; }
+.am-shell .am-chat-msg:hover .am-chat-msg__time { opacity: 1; }
 .am-shell .am-chat-msg__text { margin: 0; font-size: var(--am-text-md); line-height: 1.65; color: var(--am-text); white-space: pre-wrap; overflow-wrap: anywhere; }
 .am-shell .am-chat-msg[data-author="user"] { justify-items: end; }
 .am-shell .am-chat-msg[data-author="user"] .am-chat-msg__text { max-width: min(82%, 580px); background: var(--am-surface-subtle); border-radius: var(--am-radius-xl); padding: var(--am-space-2-5) var(--am-space-4); }
