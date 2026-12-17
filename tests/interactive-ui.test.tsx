@@ -183,3 +183,36 @@ test("aiui: protótipo isolado (só em dev, fora do menu, sem backend, dados mar
   }
   assert.ok(!shellRoutes.some((item) => item.href.startsWith("/design-system")), "o protótipo não entra no menu do produto");
 });
+
+// I1: o chat em produção passa a usar o contrato, com o mesmo visual.
+test("aiui I1: trabalho do funcionário vira partes validadas, com id estável", async () => {
+  const { employeeWorkBlocks, employeeWorkParts } = await import("../src/features/conversation/work");
+  const task = (id: string, status: string) => ({ id, employeeId: "ana", title: `Tarefa ${id}`, description: "", priority: "média", status, dueAt: "", requiresApproval: true, createdAt: "" }) as never;
+  const approval = (id: string, taskId: string, description = "Enviar cobrança") => ({ id, taskId, employeeId: "ana", title: `Aprovação ${id}`, description, impact: "R$ 10", risk: "médio", status: "pendente", amount: 10, requestedAt: "" }) as never;
+  const tasks = [task("t1", "executando"), task("t2", "aguardando aprovação")];
+  const approvals = [approval("a1", "t2")];
+
+  const parts = employeeWorkParts("ana", tasks, approvals);
+  assert.deepEqual(parts.map((part) => `${part.id}:${part.state}`), ["approval:a1:ready", "task:t1:ready"]);
+  // Mesmos blocos de antes: a I1 não muda o que aparece.
+  assert.deepEqual(parts.map((part) => part.state === "ready" && part.block), employeeWorkBlocks("ana", tasks, approvals));
+  for (const part of parts) assert.ok(partSchema.safeParse(part).success);
+
+  // Dado fora do contrato: não some nem quebra a conversa; aponta para a tela própria.
+  const [broken] = employeeWorkParts("ana", [], [approval("a2", "t9", "   ")]);
+  assert.equal(broken.state, "unavailable");
+  assert.ok(broken.state === "unavailable" && broken.href === "/aprovacoes" && /Aprovações/.test(broken.reason));
+  const [badTask] = employeeWorkParts("ana", [{ ...(task("t3", "executando") as object), title: "" } as never], []);
+  assert.ok(badTask.state === "unavailable" && badTask.href === "/delegacoes");
+
+  // Visual igual: cada parte pronta renderiza exatamente o bloco de produção.
+  const { MessageBlocks } = await import("../src/components/conversation/message-blocks");
+  const actions = { onApprovalDecision: () => {} };
+  const html = renderToStaticMarkup(<MessageParts parts={parts} actions={actions} />);
+  for (const part of parts) if (part.state === "ready") assert.ok(html.includes(renderToStaticMarkup(<MessageBlocks blocks={[part.block as MessageBlock]} actions={actions} />)));
+  assert.match(html, /data-kind="approval" data-state="ready"/);
+
+  const page = readFileSync("src/app/(app)/chat/[employee]/page.tsx", "utf8");
+  assert.match(page, /<MessageParts parts=\{work\}/);
+  assert.doesNotMatch(page, /<MessageBlocks /, "o chat não tem mais um segundo caminho de renderização");
+});

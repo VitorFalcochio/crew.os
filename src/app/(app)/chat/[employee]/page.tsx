@@ -10,15 +10,16 @@ import { CharacterPortrait } from "@/design-system/components/character";
 import { EmptyState } from "@/design-system/components/identity";
 import { ChatComposer, ChatMessages, ChatTopbar, IntentSwitch } from "@/components/conversation/chat-ui";
 import { ContextPanel } from "@/components/conversation/context-panel";
-import { MessageBlocks } from "@/components/conversation/message-blocks";
+import { MessageParts } from "@/components/interactive-ui/message-parts";
 import { useDemo } from "@/features/demo/demo-provider";
 import { takeOutgoingMessage, type ChatIntent } from "@/features/conversation/chat-store";
-import { attachmentSupport, employeeWorkBlocks } from "@/features/conversation/work";
+import { attachmentSupport, employeeWorkParts } from "@/features/conversation/work";
 import { chatSuggestionsFor, useEmployeeChat } from "@/features/conversation/use-employee-chat";
 import { findEmployeeBySlug } from "@/features/shell/navigation";
 import type { Employee } from "@/types/domain";
 import "@/components/conversation/conversation.css";
 import "@/components/conversation/chat.css";
+import "@/components/interactive-ui/aiui.css";
 
 /** /chat/[funcionário]: conversa individual. O slug é o personagem (ana, carlos) ou o id. */
 export default function EmployeeConversationPage() {
@@ -55,7 +56,7 @@ function Conversation({ employee }: { employee: Employee }) {
   const [contextOpen, setContextOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
   const threadRef = useRef<HTMLOListElement>(null);
-  const work = employeeWorkBlocks(employee.id, tasks, approvals);
+  const work = employeeWorkParts(employee.id, tasks, approvals);
   const attachments = attachmentSupport(employee, backendEnabled);
 
   // Delegar = o mecanismo de sempre (delegateTask → POST /api/tasks no modo conectado).
@@ -118,7 +119,7 @@ function Conversation({ employee }: { employee: Employee }) {
             {work.length > 0 && (
               <li className="am-chat-work" aria-labelledby="am-chat-work-label">
                 <p className="am-chat-work__label" id="am-chat-work-label">Em andamento com {employee.name} · estado atual</p>
-                <MessageBlocks blocks={work} actions={{ onApprovalDecision: resolveApproval }} />
+                <MessageParts parts={work} actions={{ onApprovalDecision: resolveApproval }} />
               </li>
             )}
           </ol>

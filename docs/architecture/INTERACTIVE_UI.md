@@ -1,6 +1,6 @@
 # Afterme Interactive UI (AIUI)
 
-> **Status (2026-12-17): auditoria, planejamento e protótipo isolado.** Nada aqui está ligado ao runtime, ao chat em produção, ao banco ou à autenticação. A implementação operacional aguarda aprovação e a Fase 1 (Runtime Único). Branch `afterme/interactive-ui`, a partir de `afterme/chat-first`.
+> **Status (2026-12-17): decisões da seção 11 aprovadas; I1 implementada.** I0 (auditoria, contrato e protótipo isolado) na branch `afterme/interactive-ui`, a partir de `afterme/chat-first`. I1 na branch `afterme/aiui-i1`, a partir de `afterme/interactive-ui`: só front-end. Runtime, banco e autenticação continuam intocados; a implementação operacional (I3 em diante) aguarda a Fase 1 (Runtime Único).
 
 A AIUI é a infraestrutura compartilhada que permite a qualquer funcionário digital mostrar, dentro da conversa, resultados que o usuário consegue ler e usar: tabelas filtráveis, indicadores, gráficos, progresso de tarefas, pedidos de aprovação, evidências, documentos e arquivos produzidos.
 
@@ -324,7 +324,7 @@ Cada etapa é uma PR própria, em rascunho, com aprovação antes do merge.
 | Etapa | Entrega | Backend? | Pré-requisito |
 |---|---|---|---|
 | **I0. Esta** | Auditoria, contrato v2, registro, eventos, ações, protótipo isolado, documento | Não | — |
-| **I1. Contrato no produto** | O chat passa a usar `MessageParts` e `partSchema` para os blocos que já aparecem (aprovações e tarefas da etapa B). Visual igual; ganha validação e estados. | Não | Chat First mesclado |
+| **I1. Contrato no produto** ✅ | O chat passa a usar `MessageParts` e `partSchema` para os blocos que já aparecem (aprovações e tarefas da etapa B). Visual igual; ganha validação e estados. | Não | Chat First (empilhada sobre a PR do Chat First enquanto ela não é mesclada) |
 | **I2. Integração e estados honestos** | Bloco `integration` na conversa quando a integração do funcionário precisa de reconexão (estado que o produto já tem); `unavailable` onde hoje há silêncio. | Não | I1 |
 | **I3. Persistência** | Gravar `{ aiui: 2, parts }` em `messages.metadata` junto com a etapa D; remontar blocos `server` do banco. | Sim (rotas) | Fase 1 / etapa D |
 | **I4. Resposta estruturada e streaming** | Rota de chat com `ChatFrame`; `generateStructured` + `acceptModelBlocks`; ligação de dados com Conta Azul para `table`, `metric`, `chart`. | Sim | Fase 1 (adapters, runtime) |
@@ -334,7 +334,16 @@ Cada etapa é uma PR própria, em rascunho, com aprovação antes do merge.
 
 Critérios para avançar: testes do contrato verdes; axe sem violações desktop e mobile nos dois temas; nenhum número sem `source` real fora do tenant de demonstração (teste de conteúdo); roteiro validado em staging a partir de I3.
 
+### 10.1 I1 entregue
+
+- `employeeWorkParts` (`src/features/conversation/work.ts`) transforma os blocos de `employeeWorkBlocks` em partes com **id estável** (`approval:<id>`, `task:<id>`) e as valida com `partSchema`. Os blocos são exatamente os mesmos de antes.
+- O chat (`/chat/[funcionário]`) renderiza o trabalho em andamento com `MessageParts` em vez de `MessageBlocks`. Aprovações e tarefas usam o mesmo renderizador da produção, então o visual não muda; a chave de cada item passa a ser o id (antes era a posição).
+- Um bloco que não passa no contrato (por exemplo, aprovação sem descrição) não some nem quebra a conversa: vira `unavailable` com o motivo e o link para a tela própria (Aprovações ou Delegações).
+- Nada de backend, migration, autenticação ou runtime. Teste: `aiui I1` em `tests/interactive-ui.test.tsx`.
+
 ## 11. Decisões para aprovação
+
+**Aprovadas em 2026-12-17**, as seis, como escritas abaixo.
 
 1. **Evoluir o contrato v1 para o v2** descrito aqui (17 tipos, Zod, `{ aiui: 2, parts }` em `messages.metadata`), em vez de um sistema paralelo.
 2. **Origem por tipo:** o modelo só propõe blocos de apresentação; tarefas, aprovações, evidências, linha do tempo, documentos, artefatos e integrações só pelo servidor.

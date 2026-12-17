@@ -1,7 +1,8 @@
 "use client";
 
 /**
- * AIUI — renderização das partes de uma mensagem. PROTÓTIPO (docs/architecture/INTERACTIVE_UI.md).
+ * AIUI — renderização das partes de uma mensagem (docs/architecture/INTERACTIVE_UI.md).
+ * Em uso no chat desde a I1 (trabalho em andamento) e no protótipo `/design-system/interactive-ui`.
  *
  * Um único registro para os 17 tipos. Os tipos v1 que não mudaram usam o renderizador que já está
  * em produção (`MessageBlocks`), para não haver dois visuais do mesmo bloco. Só React com dados

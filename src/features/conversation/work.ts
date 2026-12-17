@@ -4,6 +4,7 @@
  * nada é gravado no histórico e nada é inventado. Função pura, testada em tests/chat-first.test.tsx.
  */
 import type { Approval, Task } from "@/types/domain";
+import { partSchema, type MessagePart } from "@/features/interactive-ui/contracts";
 import type { MessageBlock } from "./blocks";
 
 const FINISHED: Task["status"][] = ["concluída", "cancelada"];
@@ -36,6 +37,26 @@ export function employeeWorkBlocks(employeeId: string, tasks: Task[], approvals:
   }));
 
   return [...approvalBlocks, ...taskBlocks];
+}
+
+/**
+ * AIUI I1 (docs/architecture/INTERACTIVE_UI.md): os mesmos blocos, como partes validadas.
+ * Cada parte tem id estável (`approval:<id>`, `task:<id>`), então a lista atualiza no lugar.
+ * Um bloco que não passa no contrato não some em silêncio nem quebra a conversa:
+ * vira `unavailable`, com o caminho para decidir na tela própria.
+ */
+export function employeeWorkParts(employeeId: string, tasks: Task[], approvals: Approval[]): MessagePart[] {
+  return employeeWorkBlocks(employeeId, tasks, approvals).map(workPart);
+}
+
+function workPart(block: MessageBlock): MessagePart {
+  const isApproval = block.kind === "approval";
+  const id = isApproval ? `approval:${block.approvalId}` : block.kind === "task" ? `task:${block.taskId}` : block.kind;
+  const parsed = partSchema.safeParse({ id, state: "ready", block });
+  if (parsed.success) return parsed.data;
+  return isApproval
+    ? { id, state: "unavailable", kind: "approval", reason: "Não foi possível mostrar esta aprovação na conversa. Decida pela tela de Aprovações.", href: "/aprovacoes" }
+    : { id, state: "unavailable", kind: block.kind, reason: "Não foi possível mostrar esta tarefa na conversa. Acompanhe pela tela de Delegações.", href: "/delegacoes" };
 }
 
 /** Anexos na conversa: só onde há processamento real de documentos hoje. */

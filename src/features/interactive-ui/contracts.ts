@@ -1,11 +1,12 @@
 /**
- * Afterme Interactive UI (AIUI) — contrato v2 dos blocos de mensagem. PROTÓTIPO (docs/architecture/INTERACTIVE_UI.md).
+ * Afterme Interactive UI (AIUI) — contrato v2 dos blocos de mensagem (docs/architecture/INTERACTIVE_UI.md).
  *
  * Evolui o contrato v1 de `src/features/conversation/blocks.ts` (oito tipos) em vez de criar outro
  * sistema: os oito continuam com o mesmo formato, e a v2 acrescenta tipos novos, validação em tempo de
  * execução (Zod), versão, envelope com estado (pronto, carregando, erro, indisponível) e proveniência.
  *
- * Nada aqui está ligado ao runtime, ao chat em produção ou ao banco. Funções puras, sem I/O.
+ * Funções puras, sem I/O. Desde a I1 o chat valida com `partSchema` os blocos de trabalho
+ * (aprovações e tarefas); nada aqui está ligado ao runtime ou ao banco.
  *
  * Regras de segurança que o contrato codifica:
  * - Só dados estruturados: não existe bloco de HTML, Markdown com HTML, script, estilo ou URL externa livre.
