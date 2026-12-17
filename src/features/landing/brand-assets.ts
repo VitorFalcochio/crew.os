@@ -20,4 +20,12 @@ export const BRAND_ASSETS: {
   teamGroup?: BrandImage;
   /** Variação da equipe para o convite final. Sem ela, o convite reaproveita `teamGroup`. */
   teamGroupClosing?: BrandImage;
-} = {};
+} = {
+  // family.png entregue pelo fundador, só convertida para WebP (fundo transparente preservado).
+  teamGroup: {
+    src: "/brand/equipe.webp",
+    width: 1344,
+    height: 756,
+    alt: "A equipe da Afterme, da esquerda para a direita: Sofia, do atendimento; Lucas, do comercial; Ana, do financeiro; Carlos, de compras; Júlia, do marketing; e Marta, do fiscal e tributário.",
+  },
+};

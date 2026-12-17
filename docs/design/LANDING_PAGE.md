@@ -15,6 +15,7 @@ Referências estudadas: Sintra (principal), Attio, Linear e Marblism. A página 
 | 1 | Cabeçalho | — | Logo, Funcionários, Como funciona, Integrações, Entrar (`/acesso`), Acesso antecipado. No mobile, menu em painel (fecha com Esc) |
 | 2 | Hero | — | "Você pode parar. *O trabalho continua.*" e a fileira com os seis personagens |
 | 3 | Problema | — | Seis situações da rotina em abas. Cada uma mostra quem assume e a competência real, com o estágio dela. Gira sozinha até a pessoa interagir |
+| 3b | Vitrine da equipe | `#equipe` | Fundo `#080808`. "Toda empresa precisa de uma *grande equipe.*" e um carrossel de imagens 9:16: três inteiras no desktop, as próximas aparecendo nas bordas com fade, botões circulares e gesto nativo no mobile (scroll-snap). Abaixo de cada imagem: nome, área, descrição e o estágio tirado do catálogo |
 | 4 | Funcionários | `#funcionarios` | Abas por funcionário: retrato, cor de identidade, especialidade e competências agrupadas em Disponível, Em validação e Planejada |
 | 5 | Demonstração | `#demonstracao` | Janela do produto com barra lateral e conversa. Perguntar (gráfico e tabela ordenável), Delegar (progresso) e Aprovar (aprovação e evidências). Marcada como **ilustrativa, com dados fictícios** |
 | 6 | Como funciona | `#como-funciona` | Quatro etapas. No desktop, a ilustração fica fixa e troca conforme a rolagem |
@@ -45,11 +46,20 @@ Referências estudadas: Sintra (principal), Attio, Linear e Marblism. A página 
 |---|---|---|
 | Retratos e poses de cada personagem | `public/characters/<id>/` + `AFTERME_CHARACTERS[id].assets` | Espaço reservado identificado ("Arte oficial em produção"), com a mesma proporção |
 | Cor de identidade | `AFTERME_CHARACTERS[id].tone`, amostrada do figurino oficial | Neutros |
+| Imagem 9:16 do carrossel | `public/characters/<id>/showcase.webp` + `assets.showcase` | Arte de corpo inteiro na moldura 9:16, ou a inicial se não houver arte, sempre com o aviso "Imagem do carrossel em produção" |
 | Foto institucional da equipe (hero) | `public/brand/` + `BRAND_ASSETS.teamGroup` (`src/features/landing/brand-assets.ts`) | Fileira com as artes individuais e aviso "Foto institucional da equipe em produção" |
 | Variação para o convite final | `BRAND_ASSETS.teamGroupClosing` | Usa `teamGroup` ou a fileira |
 | Logotipo | `Logo`/`AftermeMark` no design system | Monograma provisório |
 
-Hoje só a Ana tem as artes oficiais. Nenhum personagem foi gerado ou alterado.
+**Entregue até agora:**
+
+- A foto da equipe (`public/brand/equipe.webp`, convertida de `family.png` com fundo transparente). Ela aparece no hero e no convite final.
+- Artes individuais da Ana, da Sofia e do Lucas.
+- A cor de identidade dos seis, tirada do figurino: das artes individuais de Ana, Sofia e Lucas, e da foto da equipe para Carlos, Júlia e Marta.
+
+Carlos, Júlia e Marta ainda não têm arte individual. Nenhum personagem tem a imagem 9:16 do carrossel. Nenhum personagem foi gerado ou alterado: os arquivos foram só convertidos e redimensionados.
+
+A foto da equipe chegou com 1344 px de largura. Uma versão com cerca de 2400 px deixaria o hero nítido em telas de alta densidade.
 
 **Imagem de compartilhamento:** é o arquivo estático `public/brand/og-afterme.png`, gerado por `npx tsx scripts/generate-og-image.tsx`, e não a rota `opengraph-image`. O proxy de sessão redireciona para `/acesso` qualquer rota que não esteja na lista pública da autenticação, mas ignora arquivos `.png`. Assim a imagem funciona sem mexer na autenticação. Em produção, defina `NEXT_PUBLIC_APP_URL` para que a URL da imagem saia absoluta e correta.
 

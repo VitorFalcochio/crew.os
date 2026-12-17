@@ -17,7 +17,7 @@ export function TeamLineup({ variant, priority }: { variant: "hero" | "closing";
   if (photo) {
     return (
       <div className={clsx("am-lp-lineup", "am-lp-lineup--photo", `am-lp-lineup--${variant}`)}>
-        <Image src={photo.src} alt={photo.alt} width={photo.width} height={photo.height} priority={priority} sizes="(max-width: 900px) 100vw, 1200px" className="am-lp-lineup__photo" />
+        <Image src={photo.src} alt={variant === "hero" ? photo.alt : ""} width={photo.width} height={photo.height} priority={priority} sizes="(max-width: 900px) 100vw, 1200px" className="am-lp-lineup__photo" />
       </div>
     );
   }
