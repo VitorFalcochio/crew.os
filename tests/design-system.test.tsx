@@ -14,7 +14,9 @@ import { Badge, StatusBadge, statusBadgeProps } from "../src/design-system/compo
 import { Table, TableBody, TableCell, TableEmpty, TableHead, TableHeaderCell, TableRow } from "../src/design-system/components/table";
 import { initialsOf } from "../src/design-system/components/identity";
 
-const tokensCss = readFileSync("src/design-system/tokens.css", "utf8");
+const tokensCss = readFileSync("src/design-system/tokens.css", "utf8").replace(/\r\n/g, "\n");
+/** Escuro explícito, ou herdado do seletor do produto quando o ThemeRoot usa theme="app". */
+const DARK_SELECTOR = '.am-theme[data-am-theme="dark"],\n:root[data-theme="dark"] .am-theme:not([data-am-theme])';
 const componentsCss = readFileSync("src/design-system/components.css", "utf8");
 
 // ------------------------------------------------------------------ tokens e contraste
@@ -32,7 +34,7 @@ function declarations(css: string) {
 }
 
 const light = declarations(block(".am-theme"));
-const dark = new Map([...light, ...declarations(block('.am-theme[data-am-theme="dark"]'))]);
+const dark = new Map([...light, ...declarations(block(DARK_SELECTOR))]);
 
 function resolve(map: Map<string, string>, name: string, depth = 0): string {
   const value = map.get(name);
@@ -100,10 +102,19 @@ for (const [themeName, map] of [["claro", light], ["escuro", dark]] as const) {
 }
 
 test("tema escuro redefine todos os tokens semânticos de cor do tema claro", () => {
-  const darkOwn = declarations(block('.am-theme[data-am-theme="dark"]'));
+  const darkOwn = declarations(block(DARK_SELECTOR));
   const semanticColors = [...light.keys()].filter((name) => !/^--am-(color|text-(xs|sm|base|md|lg|xl|\dxl)|leading|weight|tracking|space|radius|border-width|control|duration|ease|z|sidebar|container|measure|font)/.test(name));
   const missing = semanticColors.filter((name) => !darkOwn.has(name));
   assert.deepEqual(missing, []);
+});
+
+test("tema escuro do design system acompanha o seletor do produto", () => {
+  // ThemeRoot theme="app" não define data-am-theme: o tema vem de <html data-theme>, o mesmo
+  // atributo que o script inicial e o ThemeToggle gravam. Um tema fixo no ThemeRoot prevalece.
+  assert.ok(tokensCss.includes(`${DARK_SELECTOR} {`));
+  const themeRoot = readFileSync("src/design-system/theme-root.tsx", "utf8");
+  assert.match(themeRoot, /theme = "app"/);
+  assert.match(themeRoot, /data-am-theme=\{theme === "app" \? undefined : theme\}/);
 });
 
 test("escala tipográfica não tem tamanho abaixo de 12px", () => {

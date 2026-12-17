@@ -3,7 +3,7 @@
 > **Afterme** · *O trabalho continua.*
 > Plataforma SaaS de funcionários digitais com inteligência artificial.
 
-**Status:** v0.1, primeira etapa. Inclui tokens, componentes fundamentais e a vitrine em `/design-system` (só em desenvolvimento). **Nenhuma tela existente foi alterada.** A aplicação ao produto aguarda aprovação ([seção 9](#9-plano-de-adoção-aguarda-aprovação)).
+**Status:** v0.1. Inclui tokens, componentes fundamentais e a vitrine em `/design-system` (só em desenvolvimento). As seis decisões foram aprovadas em 16/12/2026. A etapa 1 do plano de adoção, a base global, está feita; as demais seguem a [seção 9](#9-plano-de-adoção).
 
 ---
 
@@ -91,10 +91,11 @@ tests/design-system.test.tsx
    Trocar o tema ou ajustar a marca mexe só nos semânticos.
 2. **Escopo isolado:**
    - Tudo vive sob `.am-theme`, com classes `am-`. Fora de um `<ThemeRoot>`, nada muda.
-   - A única exceção é ocultar o brilho de cursor legado nas páginas que usam o design system.
    - Um teste falha se algum seletor sair desse escopo.
-3. **CSS puro com custom properties:** sem dependência nova. Combina com o código atual, que usa classes globais e CSS Modules. Os tokens ficam acessíveis a qualquer abordagem futura, inclusive Tailwind via `@theme`.
-4. **Acessibilidade embutida:** a API impede os erros comuns.
+   - As fontes são definidas no `<html>` pelo layout raiz; o `<body>` usa Geist.
+3. **Tema:** o `ThemeRoot` segue, por padrão (`theme="app"`), o seletor claro/escuro do produto: o mesmo atributo `<html data-theme>` gravado pelo script inicial e pelo `ThemeToggle`. `theme="light"` ou `theme="dark"` fixam o tema, como na vitrine.
+4. **CSS puro com custom properties:** sem dependência nova. Combina com o código atual, que usa classes globais e CSS Modules. Os tokens ficam acessíveis a qualquer abordagem futura, inclusive Tailwind via `@theme`.
+5. **Acessibilidade embutida:** a API impede os erros comuns.
    - `IconButton` exige `label`.
    - `Field` liga rótulo, ajuda e erro.
    - `Modal` usa o `<dialog>` nativo.
@@ -105,7 +106,7 @@ tests/design-system.test.tsx
 ```tsx
 import { ThemeRoot, Button, Field, Input } from "@/design-system";
 
-<ThemeRoot theme="light">
+<ThemeRoot>
   <Field label="Nome da empresa" required hint="Aparece nos documentos.">
     <Input />
   </Field>
@@ -252,22 +253,25 @@ Os valores vivem em [`tokens.css`](../../src/design-system/tokens.css); veja a v
 
 **Mutações conferidas:** piorar `--am-text-tertiary` ou incluir um seletor global faz os testes falharem.
 
-## 9. Plano de adoção (aguarda aprovação)
+## 9. Plano de adoção
 
-Nada abaixo foi feito. Cada passo é uma PR separada, com comparação visual antes e depois.
+Cada passo é uma PR separada, com comparação visual antes e depois.
 
-1. **Base global:**
-   - Aplicar `ThemeRoot` (tema claro) no layout raiz e trocar Sora por Geist.
-   - Remover o brilho de cursor (`MotionSystem`).
-   - Substituir o `globals.css` compilado por fonte legível.
-   - Manter o toggle claro/escuro.
-2. **Painel, casca:** barra lateral (`SideNav`), topo e `PageHeader`. Mudança visual grande; validar primeiro com usuários internos.
+1. **Base global (feita, branch `afterme/base-global`):**
+   - `globals.css` voltou a ser fonte legível: a fonte do commit `870a4fc` (a última antes da troca pela saída compilada), formatada, com as duas remoções que o `9a218fc` tinha feito. Comparação com a versão anterior: 44 telas por tema, claro e escuro, idênticas, salvo ruído de suavização de até 18 px.
+   - Sora trocada por Geist em todo o produto.
+   - Brilho de cursor removido do `MotionSystem`; as animações de entrada ficaram.
+   - `ThemeRoot` passou a seguir o toggle claro/escuro existente (`theme="app"`).
+   - **Ajustes em relação ao plano:**
+     - O `ThemeRoot` não envolve o layout raiz. A classe `.am-theme` pinta fundo e cor de texto e cobriria as telas antigas; cada área recebe o seu `ThemeRoot` ao ser migrada.
+     - O tema padrão continua escuro. O tema claro atual tem defeitos visíveis (faixa de métricas escura sobre fundo claro, data quase ilegível na Central); a troca do padrão para claro vai junto com a etapa 2.
+2. **Painel, casca:** barra lateral (`SideNav`), topo e `PageHeader`, e o tema claro como padrão. Mudança visual grande; validar primeiro com usuários internos.
 3. **Primitivos:** trocar `button`, `field`/`input`, `card`, `data-table` e `status-pill` pelos componentes, tela por tela, começando por Aprovações, Financeiro e Equipe.
 4. **Site comercial e autenticação:** landing, lista de espera, login e cadastro com a nova marca.
 5. **Retratos:** substituir pelos personagens 3D quando forem produzidos.
 6. **Limpeza:** remover CSS legado, `!important` e estilos inline; adicionar um lint que proíba cor literal fora de `tokens.css`.
 
-**Decisões para aprovar antes de aplicar:**
+**Decisões aprovadas em 16/12/2026:**
 
 1. A cor Ember (`#C2461A`) como cor da marca.
 2. Geist + Instrument Serif como tipografia.
