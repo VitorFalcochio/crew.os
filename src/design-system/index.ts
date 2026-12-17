@@ -13,4 +13,5 @@ export { Modal, type ModalProps } from "./components/modal";
 export { Tabs, type TabItem } from "./components/tabs";
 export { SideNav, Breadcrumbs, SiteHeader, type SideNavSection, type SideNavItem, type BreadcrumbItem } from "./components/navigation";
 export { Logo, AftermeMark, Avatar, EmptyState, initialsOf, type AvatarStatus } from "./components/identity";
+export { CharacterPortrait, AFTERME_CHARACTERS, characterIdFor, avatarStatusFor, type AftermeCharacter } from "./components/character";
 export { tokenGroups } from "./tokens";
