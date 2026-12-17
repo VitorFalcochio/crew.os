@@ -4,10 +4,6 @@
  */
 
 /* ============================================================ raiz */
-/* Única exceção ao escopo: o brilho de cursor amarelo do tema antigo (MotionSystem, global)
-   cobre a página inteira. Ele é ocultado só em páginas que usam o design system. */
-body:has(.am-theme) .motion-cursor-glow { display: none; }
-
 .am-theme {
   font-family: var(--am-font-sans);
   font-size: var(--am-text-base);
@@ -217,6 +213,11 @@ a.am-card { color: inherit; text-decoration: none; display: block; }
 .am-avatar--xl { --_size: 72px; }
 .am-avatar--square { border-radius: var(--am-radius-lg); }
 .am-avatar__image { border-radius: inherit; object-fit: cover; }
+/* Espaço reservado identificado de um retrato oficial ainda não entregue (CharacterPortrait). */
+.am-avatar--placeholder {
+  background: var(--am-surface-subtle); color: var(--am-text-tertiary);
+  box-shadow: none; border: 1px dashed var(--am-border-strong);
+}
 .am-avatar__status {
   position: absolute; right: -1px; bottom: -1px;
   width: calc(var(--_size) * 0.3); height: calc(var(--_size) * 0.3); min-width: 8px; min-height: 8px;

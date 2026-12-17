@@ -46,21 +46,5 @@ export function MotionSystem() {
     return () => observer.disconnect();
   }, [pathname]);
 
-  useEffect(() => {
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduceMotion || !window.matchMedia("(pointer: fine)").matches) return;
-
-    let frame = 0;
-    const move = (event: PointerEvent) => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        document.documentElement.style.setProperty("--pointer-x", `${event.clientX}px`);
-        document.documentElement.style.setProperty("--pointer-y", `${event.clientY}px`);
-      });
-    };
-    window.addEventListener("pointermove", move, { passive: true });
-    return () => { cancelAnimationFrame(frame); window.removeEventListener("pointermove", move); };
-  }, []);
-
-  return <div className="motion-cursor-glow" aria-hidden="true" />;
+  return null;
 }

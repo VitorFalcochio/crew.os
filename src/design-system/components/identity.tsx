@@ -37,6 +37,8 @@ export interface AvatarProps {
   size?: "xs" | "sm" | "md" | "lg" | "xl";
   shape?: "circle" | "square";
   status?: AvatarStatus;
+  /** Marca o avatar como espaço reservado de um retrato oficial ainda não entregue (texto da dica). */
+  placeholder?: string;
   className?: string;
 }
 
@@ -47,9 +49,15 @@ export function initialsOf(name: string) {
   return ((parts[0]?.[0] ?? "") + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase() || "?";
 }
 
-export function Avatar({ name, src, size = "md", shape = "circle", status, className }: AvatarProps) {
+export function Avatar({ name, src, size = "md", shape = "circle", status, placeholder, className }: AvatarProps) {
   return (
-    <span className={clsx("am-avatar", size !== "md" && `am-avatar--${size}`, shape === "square" && "am-avatar--square", className)} role="img" aria-label={status ? `${name}, ${STATUS_LABEL[status]}` : name}>
+    <span
+      className={clsx("am-avatar", size !== "md" && `am-avatar--${size}`, shape === "square" && "am-avatar--square", placeholder && "am-avatar--placeholder", className)}
+      role="img"
+      aria-label={status ? `${name}, ${STATUS_LABEL[status]}` : name}
+      title={placeholder}
+      data-portrait={placeholder ? "placeholder" : undefined}
+    >
       {src ? <Image className="am-avatar__image" src={src} alt="" fill sizes={`${PIXELS[size] * 2}px`} /> : <span aria-hidden="true">{initialsOf(name)}</span>}
       {status && <span className={clsx("am-avatar__status", status !== "idle" && `am-avatar__status--${status}`)} aria-hidden="true" />}
     </span>

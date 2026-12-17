@@ -208,7 +208,10 @@
 }
 
 /* ============================================================ semânticos: tema escuro */
-.am-theme[data-am-theme="dark"] {
+/* Escuro explícito (ThemeRoot theme="dark") ou herdado do seletor claro/escuro do produto
+   (<html data-theme="dark">) quando o ThemeRoot usa theme="app". */
+.am-theme[data-am-theme="dark"],
+:root[data-theme="dark"] .am-theme:not([data-am-theme]) {
   color-scheme: dark;
 
   --am-bg: var(--am-color-neutral-950);
