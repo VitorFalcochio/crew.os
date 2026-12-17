@@ -1,6 +1,6 @@
 # Afterme — Estratégia Chat First
 
-Status: **proposta para aprovação**. Esta etapa entrega só planejamento, auditoria e um protótipo visual isolado. Nenhuma página do produto foi alterada, nenhum runtime foi criado e nada foi removido.
+Status: **etapas A, B e C implementadas** (aprovadas; PR #10 em rascunho). Chat First é a entrada autenticada do produto. Nenhum runtime novo, nenhuma alteração de backend, migration ou autenticação, nenhuma rota removida. Detalhes da implementação na [seção 11](#11-implementação-etapas-a-b-e-c).
 
 - Branch: `afterme/chat-first` (a partir de `afterme/dashboard-shell`)
 - Protótipo: `/design-system/chat-first` (só em desenvolvimento; `?tela=nova|conversa|pendencias`, `?contexto=0|1`)
@@ -140,3 +140,46 @@ Critérios para avançar de etapa: todas as rotas acessíveis (teste), zero viol
 - **Escolha automática do funcionário** por texto (regex atual) pode errar; por isso o protótipo usa "Para: <funcionário>" explícito.
 - **Tempo real:** sem canal de eventos, o estado de tarefas na conversa depende de atualização periódica.
 - **Retratos 3D:** ainda não entregues; o layout já reserva o espaço.
+
+## 11. Implementação (etapas A, B e C)
+
+Três commits separados, sobre o commit dos personagens (`feat(characters)`).
+
+### Rotas
+
+| Rota | O que é |
+|---|---|
+| `/chat` | Nova conversa: "O que precisa ser feito?", Perguntar/Delegar e "Para: <funcionário>". Entrada após login, cadastro e onboarding. |
+| `/chat/<funcionário>` | Conversa individual (`/chat/ana`, `/chat/carlos`…). Slug = identidade oficial do personagem; aceita também o id. Slug desconhecido → "não encontrado"; não contratado → link para o catálogo. |
+| `/pendencias` | Central de pendências: aprovações pendentes, tarefas com falha, integrações expiradas/com erro/que pedem reconexão. Cada item abre a conversa. |
+| `/catalogo` | Contratação (antigo `/store`, que redireciona). |
+| `/configuracoes` | Inalterada. |
+| `/central` | Redireciona para `/chat` (no proxy e na página). Por isso todos os fluxos de autenticação, que terminam em `/central`, chegam ao Chat First sem mudança no código de autenticação. |
+
+`/chat/<funcionário>/<conversationId>` **não foi criada**: só faz sentido com persistência real (etapa D, Fase 1).
+
+Todas as demais rotas continuam acessíveis: departamentos pelo painel de contexto da conversa (`Abrir → Financeiro`), e Equipe, Workspace, Aprovações, Atividades, Delegações, Rotinas e Lista de espera pelo menu **Mais**. `/diretor` e `/briefing` continuam fora do menu. Garantido por teste (`tests/dashboard-shell.test.tsx`).
+
+### Decisões
+
+- **Um único runtime:** a conversa usa `POST /api/employees/[id]/chat` e o fallback local já existentes, extraídos para `useEmployeeChat` (o `EmployeeChat` antigo usa o mesmo hook). Histórico continua em `crewos-employee-chats-v1`.
+- **Delegar** chama `delegateTask` (a mesma rota de Delegações). **Anexos** só onde há processamento real: Financeiro no modo local (`processFinancialDocuments`), com o resultado real anunciado na conversa; nos demais casos o botão explica por que está indisponível.
+- **Trabalho na conversa:** aprovações e tarefas reais do funcionário aparecem como blocos lidos do estado atual, não gravados no histórico. E-mails externos (`externalActionId`) mandam para a revisão completa em `/aprovacoes`.
+- **Painel de contexto fechado por padrão**; coluna de conversa de 760px; layout imersivo (sem cabeçalho de página) em `/chat*` e `/pendencias`.
+- **Histórico** na barra lateral filtrado pelos funcionários da organização atual; conversas de outros funcionários ou de outra empresa no mesmo navegador não aparecem.
+- **Personagens:** `AFTERME_CHARACTERS` tem os seis oficiais (Ana, Lucas, Sofia, Carlos, Júlia, Marta) com quatro poses (`avatar`, `portrait`, `fullBody`, `waving`) em `public/characters/<id>/`. Sem arquivo, o retrato mostra o espaço reservado e as figuras de corpo inteiro não aparecem.
+- **Desempenho** saiu das abas do perfil do funcionário (sem métricas reais).
+
+### Validação
+
+- `tsc`, ESLint, `npm test` (86 + 40) e `next build` passando.
+- Playwright (34 verificações, modo local): cadastro → `/chat`; `/central` → `/chat`; `/store` → `/catalogo`; nova conversa com resposta; seleção pela barra lateral; histórico reabre a conversa; recarregar; voltar/avançar; URL direta (válida, desconhecida, não contratada, rota legada); isolamento (conversas injetadas de fora da equipe não aparecem; outra empresa começa sem histórico); central com contagem real, aprovar e abrir conversa; mobile sem rolagem horizontal e com gaveta; axe sem violações em `/chat`, `/chat/ana` e `/pendencias` nos temas claro e escuro.
+- O isolamento real entre organizações no banco continua garantido pelas policies de RLS existentes; nada no backend foi alterado.
+
+### Limitações conhecidas
+
+- **Modo local:** tarefas delegadas ficam em "Planejando"; não há worker local (comportamento anterior). A conversa mostra o selo "Modo local · simulado".
+- **Histórico só no navegador** até a etapa D.
+- **Páginas legadas** abertas pelo painel ou por "Mais" ainda têm o visual anterior; a aba "Visão geral" do perfil ainda mostra números de demonstração e Configurações ainda cita "CrewOS".
+- **Imagens oficiais** dos personagens ainda não ligadas.
+
