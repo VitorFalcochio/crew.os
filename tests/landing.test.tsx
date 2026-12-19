@@ -50,20 +50,20 @@ test("landing: estágio de competência vem do catálogo, nunca de uma cópia", 
 });
 
 test("landing: arte ausente vira espaço reservado identificado; nenhuma imagem substituta", () => {
-  const placeholder = renderToStaticMarkup(<CharacterArt id="carlos" pose="portrait" sizes="100px" />);
+  const placeholder = renderToStaticMarkup(<CharacterArt id="carlos" pose="waving" sizes="100px" />);
   assert.match(placeholder, /Espaço reservado: arte oficial de Carlos em produção/);
   assert.doesNotMatch(placeholder, /<img/);
   const ana = renderToStaticMarkup(<CharacterArt id="ana" pose="portrait" sizes="100px" />);
   assert.match(ana, /<img/);
-  assert.match(ana, /portrait\.webp/);
-  // Nenhuma imagem do elenco antigo (CrewOS) nem gerada: só o registro oficial e BRAND_ASSETS.
+  assert.match(ana, /brand\/identities\/ana\.svg/);
+  // Nenhuma imagem do elenco antigo: originais e derivados referenciados, sem substituir personagens.
   for (const file of LANDING_FILES) assert.doesNotMatch(read(file), /\/employees\/|crewos-humanoide|newemployers/, file);
   for (const asset of Object.values(BRAND_ASSETS)) if (asset) assert.ok(existsSync(join("public", asset.src)), asset.src);
 });
 
-test("landing: vitrine 9:16 lê showcase.webp do registro; sem o arquivo, avisa que está em produção", () => {
+test("landing: galeria usa artes oficiais existentes e não anuncia placeholders em produção", () => {
   for (const employee of LANDING_EMPLOYEES) {
-    assert.equal(characterAssetPath(employee.id, "showcase"), `/characters/${employee.id}/showcase.webp`);
+    assert.equal(characterAssetPath(employee.id, "showcase"), `/brand/identities/${employee.id}.svg`);
     // O registro só aponta para arquivos que existem de fato em public/.
     for (const src of Object.values(AFTERME_CHARACTERS[employee.id].assets)) assert.ok(src && existsSync(join("public", src)), src);
     if (!AFTERME_CHARACTERS[employee.id].assets.showcase) {
@@ -71,8 +71,9 @@ test("landing: vitrine 9:16 lê showcase.webp do registro; sem o arquivo, avisa 
     }
   }
   const showcase = read("src/components/landing/employee-showcase.tsx");
-  assert.match(showcase, /Imagem do carrossel em produção/);
+  assert.doesNotMatch(showcase, /Imagem do carrossel em produção|showcase__initial/);
   assert.match(showcase, /characterAsset\(employee\.id, "showcase"\)/);
+  assert.match(showcase, /characterAsset\(employee\.id, "portrait"\)/);
   // O selo do card nunca passa do catálogo: "Disponível" só se alguma competência estiver disponível.
   assert.match(showcase, /byStage\.available\.length \? "available"/);
 });
@@ -81,9 +82,10 @@ test("landing: honestidade comercial (sem preço, métrica, cliente, depoimento 
   const copy = read("src/features/landing/content.ts").replace(/\/\*[\s\S]*?\*\//g, "");
   assert.doesNotMatch(copy, /R\$\s?\d|\d+\s?%|\bclientes? (satisfeitos|atendidos)|depoimento|avalia[çc][ãa]o|certifica|parceir[oa]s? oficia/i);
   const page = read("src/app/(site)/page.tsx");
-  assert.match(page, /Não representam parceria oficial/);
-  assert.match(page, /Exemplo ilustrativo/);
-  assert.match(page, /Memória empresarial · em desenvolvimento/);
+  assert.match(read("src/components/landing/immersive-integrations.tsx"), /Não representam parceria oficial/);
+  const artSections = read("src/components/landing/art-directed-sections.tsx");
+  assert.match(artSections, /Exemplo ilustrativo/);
+  assert.match(artSections, /Memória empresarial · em desenvolvimento/);
   assert.doesNotMatch(page, /\+\s?\d+\s?(empresas|clientes|usuários)|empresas confiam|mais de \d/i);
   assert.ok(INTEGRATIONS.every((item) => item.stage !== "available"), "nenhuma integração liberada para uso geral ainda");
   assert.ok(CONTROLS.some((item) => item.stage !== "implemented"), "controles ainda não prontos aparecem como tal");
@@ -102,13 +104,13 @@ test("landing: demonstração é ilustrativa e não chama o backend", () => {
 test("landing: só aponta para rotas que existem; o resto são âncoras da própria página", () => {
   const page = (route: string) => route === "/"
     ? existsSync("src/app/(site)/page.tsx")
-    : ["", "(auth)"].some((group) => existsSync(join("src/app", group, route.slice(1), "page.tsx")));
+    : ["", "(auth)", "(site)"].some((group) => existsSync(join("src/app", group, route.slice(1), "page.tsx")));
   for (const route of Object.values(SITE_ROUTES)) assert.ok(page(route), `rota ${route}`);
   const hrefs = LANDING_FILES.flatMap((file) => [...read(file).matchAll(/href=["{`]+([^"}`$]+)/g)].map((match) => match[1]));
-  for (const href of hrefs) assert.ok(href.startsWith("#") || href.startsWith("SITE_ROUTES") || href.startsWith("link.") || href === "/", `href literal inesperado: ${href}`);
+  for (const href of hrefs) assert.ok(href.startsWith("#") || href.startsWith("SITE_ROUTES") || href.startsWith("link.") || href.startsWith("homeHref(") || href.startsWith("solutionHref(") || href === "/", `href literal inesperado: ${href}`);
   assert.equal(existsSync("src/app/page.tsx"), false, "uma única página inicial (no grupo (site))");
   // Imagem de compartilhamento estática: rota gerada cairia no proxy de sessão (redireciona para /acesso).
-  assert.ok(existsSync("public/brand/og-afterme.png"));
-  assert.match(read("src/app/(site)/page.tsx"), /url: "\/brand\/og-afterme\.png"/);
+  assert.ok(existsSync("public/brand/mascot/hero.webp"));
+  assert.match(read("src/app/(site)/page.tsx"), /url: "\/brand\/mascot\/hero\.webp"/);
   assert.equal(existsSync("src/app/(site)/opengraph-image.tsx"), false);
 });

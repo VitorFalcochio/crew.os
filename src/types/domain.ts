@@ -17,8 +17,6 @@ export interface Employee {
   successRate: number;
   averageTime: string;
   savings: number;
-  monthlyPrice: number;
-  hired: boolean;
   color: string;
   skills: string[];
   responsibilities: string[];

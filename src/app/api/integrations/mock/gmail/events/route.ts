@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { apiError } from "@/lib/api/responses";
-import { requireOrganization } from "@/lib/auth/session";
+import { requireOrganizationWrite } from "@/lib/auth/session";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { SupabaseIntegrationStore } from "@/integrations/persistence/supabase-store";
 import { createIntegrationRuntime } from "@/integrations/runtime";
@@ -13,7 +13,7 @@ const schema = z.object({ employeeId: z.uuid(), messageId: z.string().min(4).max
 export async function POST(request: Request) {
   try {
     if (!isMockIntegrationEnabled()) return Response.json({ error: "Simulação desabilitada fora do modo mock" }, { status: 403 });
-    const { organizationId, user } = await requireOrganization(); const input = schema.parse(await request.json()); const admin = createAdminClient();
+    const { organizationId, user } = await requireOrganizationWrite(); const input = schema.parse(await request.json()); const admin = createAdminClient();
     const { data: employee } = await admin.from("digital_employees").select("id,name").eq("organization_id", organizationId).eq("id", input.employeeId).maybeSingle(); if (!employee) return Response.json({ error: "Funcionário inválido" }, { status: 403 });
     const payload = sanitize({ messageId: input.messageId, from: input.from, subject: input.subject, hasPdf: true, attachments: [{ id: input.attachment.id, name: input.attachment.fileName, mimeType: input.attachment.mimeType, size: input.attachment.size }], untrustedExternalContent: true });
     const { data: event, error: eventError } = await admin.from("automation_events").insert({ organization_id: organizationId, source: "mock:gmail", event_type: "email.received", idempotency_key: `gmail:${input.messageId}`, payload }).select("id").maybeSingle();

@@ -1,3 +1,5 @@
+> Identidade visual vigente: [Afterme — continuidade](rebranding/IDENTITY.md). As orientações visuais abaixo sobre retratos individuais e paleta anterior foram substituídas pelo rebranding.
+
 # Site comercial da Afterme (`/`)
 
 > Status: proposta para aprovação do fundador. Branch `afterme/landing-page`, criada a partir de `afterme/chat-first`.
@@ -54,10 +56,10 @@ Referências estudadas: Sintra (principal), Attio, Linear e Marblism. A página 
 **Entregue até agora:**
 
 - A foto da equipe (`public/brand/equipe.webp`, convertida de `family.png` com fundo transparente). Ela aparece no hero e no convite final.
-- Artes individuais da Ana, da Sofia e do Lucas.
+- Artes individuais dos seis: retrato, avatar e corpo inteiro (a Ana também acenando).
 - A cor de identidade dos seis, tirada do figurino: das artes individuais de Ana, Sofia e Lucas, e da foto da equipe para Carlos, Júlia e Marta.
 
-Carlos, Júlia e Marta ainda não têm arte individual. Nenhum personagem tem a imagem 9:16 do carrossel. Nenhum personagem foi gerado ou alterado: os arquivos foram só convertidos e redimensionados.
+Nenhum personagem tem a imagem 9:16 do carrossel. Nenhum personagem foi gerado ou alterado: os arquivos foram só convertidos e redimensionados.
 
 A foto da equipe chegou com 1344 px de largura. Uma versão com cerca de 2400 px deixaria o hero nítido em telas de alta densidade.
 

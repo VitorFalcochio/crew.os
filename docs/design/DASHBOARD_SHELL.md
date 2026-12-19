@@ -71,7 +71,7 @@ Os indicadores são calculados por `buildOverview` (`src/features/overview/overv
 
 | Indicador | Cálculo | Texto de apoio |
 |---|---|---|
-| Funcionários contratados | funcionários com `hired` | quantos estão com status "trabalhando" |
+| Funcionários | todos os da empresa | quantos estão com status "trabalhando" |
 | Tarefas em andamento | tarefas "recebida", "planejando", "executando" ou "aguardando ferramenta" | quantas aguardam decisão |
 | Aprovações pendentes | aprovações "pendente" | — |
 | Tarefas concluídas | tarefas "concluída" | quantas falharam, se alguma falhou |

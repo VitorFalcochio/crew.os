@@ -1,13 +1,13 @@
 import { z } from "zod";
 import { apiError } from "@/lib/api/responses";
-import { requireOrganization } from "@/lib/auth/session";
+import { requireOrganizationWrite } from "@/lib/auth/session";
 import { rateLimit } from "@/lib/rate-limit";
 
 const eventSchema = z.object({ source: z.string().trim().min(2).max(80), eventType: z.string().trim().min(2).max(120), idempotencyKey: z.string().trim().min(4).max(180), employeeId: z.uuid(), task: z.object({ title: z.string().trim().min(4).max(160), description: z.string().trim().min(10).max(10_000), priority: z.enum(["baixa", "media", "alta", "urgente"]).default("media"), requiresApproval: z.boolean().default(true) }), payload: z.record(z.string(), z.unknown()).default({}) });
 
 export async function POST(request: Request) {
   try {
-    const { supabase, user, organizationId } = await requireOrganization();
+    const { supabase, user, organizationId } = await requireOrganizationWrite();
     if (!rateLimit(`event:${user.id}`, 60).allowed) return Response.json({ error: "Limite de eventos atingido" }, { status: 429 });
     const input = eventSchema.parse(await request.json());
     const { data: employee } = await supabase.from("digital_employees").select("id").eq("id", input.employeeId).eq("organization_id", organizationId).maybeSingle();

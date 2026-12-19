@@ -1,6 +1,7 @@
 import type { FinancialDirection, FinancialDocumentType } from "@/types/domain";
 
 export interface ParsedFinancialDocument {
+  sourceId?: string;
   fileName: string;
   mimeType: string;
   size: number;
@@ -18,7 +19,7 @@ export interface ParsedFinancialDocument {
   category: string;
   notes: string[];
   textExcerpt?: string;
-  extractionMethod: "pdf-text" | "ocr" | "plain-text" | "metadata";
+  extractionMethod: "pdf-text" | "pdf-ocr" | "ocr" | "plain-text" | "metadata";
 }
 
 function normalizeDate(value?: string) {

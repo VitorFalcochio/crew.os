@@ -41,7 +41,7 @@ O empresário **conversa com funcionários** e delega para eles; telas, tabelas 
 | Item da sidebar | Conteúdo | Origem |
 |---|---|---|
 | **Nova conversa** | Campo único "O que precisa ser feito?", seletor "Para: <funcionário>", sugestões e uma linha com o número de pendências | substitui a Visão geral (`/central`) |
-| **Minha equipe** | Funcionários contratados (abre a conversa) + "Contratar funcionário" | `/equipe`, `/equipe/[id]`, `/store` |
+| **Minha equipe** | Geral e todos os funcionários (abre a conversa) | `/equipe`, `/equipe/[id]`, `/store` |
 | **Histórico** | Conversas recentes agrupadas por data | hoje: `localStorage`; alvo: `conversations` |
 | **Central de pendências** | Aprovações pendentes + tarefas com falha + integrações que pedem reconexão, de todas as conversas | `/aprovacoes` + estados de tarefa/integração |
 | **Configurações** | Empresa, integrações, assinatura, operação e autonomia | `/configuracoes` (inalterado) |
@@ -152,7 +152,7 @@ Três commits separados, sobre o commit dos personagens (`feat(characters)`).
 | `/chat` | Nova conversa: "O que precisa ser feito?", Perguntar/Delegar e "Para: <funcionário>". Entrada após login, cadastro e onboarding. |
 | `/chat/<funcionário>` | Conversa individual (`/chat/ana`, `/chat/carlos`…). Slug = identidade oficial do personagem; aceita também o id. Slug desconhecido → "não encontrado"; não contratado → link para o catálogo. |
 | `/pendencias` | Central de pendências: aprovações pendentes, tarefas com falha, integrações expiradas/com erro/que pedem reconexão. Cada item abre a conversa. |
-| `/catalogo` | Contratação (antigo `/store`, que redireciona). |
+| `/catalogo`, `/store` | Redirecionam para `/chat`: a contratação acabou em 2026-12-18 e todos os funcionários já estão na equipe. |
 | `/configuracoes` | Inalterada. |
 | `/central` | Redireciona para `/chat` (no proxy e na página). Por isso todos os fluxos de autenticação, que terminam em `/central`, chegam ao Chat First sem mudança no código de autenticação. |
 
@@ -222,3 +222,7 @@ Uma coluna, seções separadas por linha, layout imersivo como a Central. Só o 
 - **Ambiente local:** apagar os dados do navegador (só no modo local).
 
 `?tab=` dos links antigos rola até a seção. Correção no design system: o botão `danger` no tema escuro do produto tinha contraste insuficiente.
+# Atualização — coordenação do Geral
+
+O Geral passa a usar o [Afterme Coordinator](../architecture/AFTERME_COORDINATOR.md): uma resposta principal, indicação de especialidade ou plano integrado compacto. Não transmite pedidos automaticamente à equipe inteira. Menção individual direciona a uma pessoa; múltiplas menções e `@todos` passam pela coordenação. Plano é proposta, sem tarefas/execução simuladas. Trabalho já registrado fica recolhido e pode ser consultado. Esta atualização prevalece sobre descrições históricas de conversa coletiva abaixo.
+

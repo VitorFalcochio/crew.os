@@ -1,7 +1,11 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { Fragment, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { MessageParts } from "@/components/interactive-ui/message-parts";
+import type { MessagePart } from "@/features/interactive-ui/contracts";
+import "@/components/conversation/conversation.css";
+import "@/components/interactive-ui/aiui.css";
 import {
   AlertTriangle,
   ArrowRight,
@@ -33,8 +37,9 @@ import {
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { useDemo } from "@/features/demo/demo-provider";
+import { useEmployeeReply } from "@/features/conversation/use-employee-chat";
+import type { StoredChatMessage } from "@/features/conversation/chat-store";
 import {
-  answerFinancialQuestion,
   buildFinancialOverview,
 } from "@/features/finance/financial-operations";
 import { documentTypeLabel } from "@/features/finance/document-intelligence";
@@ -96,6 +101,8 @@ function dateFromToday(days: number) {
 
 export function AnaFinanceWorkspace() {
   const demo = useDemo();
+  const askAna = useEmployeeReply();
+  const [answering, setAnswering] = useState(false);
   const {
     financialDocuments,
     financialEntries,
@@ -132,7 +139,7 @@ export function AnaFinanceWorkspace() {
   });
   const [question, setQuestion] = useState("");
   const [messages, setMessages] = useState<
-    { from: "user" | "ana"; text: string }[]
+    { from: "user" | "ana"; text: string; parts?: MessagePart[] }[]
   >([
     {
       from: "ana",
@@ -271,16 +278,20 @@ export function AnaFinanceWorkspace() {
       setReviewing(null);
   }
 
-  function ask(event: React.FormEvent) {
+  // Mesma Ana do chat (Afterme Engine): sem modelo, mostra o problema em vez de resposta pronta.
+  async function ask(event: React.FormEvent) {
     event.preventDefault();
-    if (!question.trim()) return;
     const sent = question.trim();
-    setMessages((items) => [
-      ...items,
-      { from: "user", text: sent },
-      { from: "ana", text: answerFinancialQuestion(sent, overview) },
-    ]);
+    if (!sent || answering || !ana) return;
+    const history: StoredChatMessage[] = messages.slice(1).map((item, index) => ({ id: String(index), from: item.from === "ana" ? "employee" : "user", text: item.text, at: "sessão" }));
+    const asked = [...messages, { from: "user" as const, text: sent }];
+    const show = (text: string, parts?: MessagePart[]) => setMessages([...asked, { from: "ana", text, parts }]);
+    setMessages(asked);
     setQuestion("");
+    setAnswering(true);
+    const reply = await askAna(ana, { text: sent }, history, { onProgress: (progress) => show(progress.text || progress.activities.at(-1)?.label || "", progress.parts) });
+    show(reply.messages.map((item) => item.text).join("\n\n"), reply.messages.flatMap((item) => item.parts ?? []));
+    setAnswering(false);
   }
 
   function submitReceivable(event: React.FormEvent) {
@@ -974,10 +985,13 @@ export function AnaFinanceWorkspace() {
           </div>
           <div className="ana-chat-messages">
             {messages.map((message, index) => (
-              <p className={message.from} key={index}>
-                <span>{message.from === "ana" ? <Bot size={13} /> : null}</span>
-                {message.text}
-              </p>
+              <Fragment key={index}>
+                <p className={message.from}>
+                  <span>{message.from === "ana" ? <Bot size={13} /> : null}</span>
+                  {message.text}
+                </p>
+                {message.parts && message.parts.length > 0 && <div className="am-theme"><MessageParts parts={message.parts} /></div>}
+              </Fragment>
             ))}
           </div>
           <form onSubmit={ask}>
@@ -987,7 +1001,7 @@ export function AnaFinanceWorkspace() {
               onChange={(event) => setQuestion(event.target.value)}
               placeholder="Ana, quanto tenho para pagar esta semana?"
             />
-            <button aria-label="Enviar">
+            <button aria-label="Enviar" disabled={answering}>
               <Send size={15} />
             </button>
           </form>

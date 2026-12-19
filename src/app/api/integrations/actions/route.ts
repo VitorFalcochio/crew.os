@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { apiError } from "@/lib/api/responses";
-import { requireOrganization } from "@/lib/auth/session";
+import { requireOrganizationWrite } from "@/lib/auth/session";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { rateLimit } from "@/lib/rate-limit";
 import { SupabaseIntegrationStore } from "@/integrations/persistence/supabase-store";
@@ -12,7 +12,7 @@ const schema = z.object({ taskId: z.uuid(), capability: z.string().min(3).max(12
 
 export async function POST(request: Request) {
   try {
-    const { user, organizationId } = await requireOrganization();
+    const { user, organizationId } = await requireOrganizationWrite();
     if (!rateLimit(`integration-action:${organizationId}:${user.id}`, 60).allowed) return Response.json({ error: { code: "RATE_LIMITED", message: "Limite de ações atingido" } }, { status: 429 });
     const input = schema.parse(await request.json()); const capability = input.capability as Capability; capabilityRegistry.get(capability);
     const admin = createAdminClient();

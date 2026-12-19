@@ -25,7 +25,7 @@ Princípio de priorização para a Crew 2.0: **primeiro o que bloqueia a Ana em 
 |---|---|---|---|
 | TD-10 | **Quatro modelos de autonomia**: `AutonomyMode` da UI (`observe/approval_required/autonomous/blocked`), autonomia do cérebro (`read/draft/act_within_scope/approval_required/forbidden`), `AutonomyLevel` do Gateway (`observe_only/suggest/approval_required/automatic/automatic_with_limits`), e a coluna `mode` aceitando 8 valores | [autonomy.ts](../../src/features/crew/autonomy.ts), [brain.ts](../../src/agents/brains/brain.ts), [types.ts](../../src/integrations/core/types.ts), migration 5 | Um único enum persistido, aplicado só pelo Gateway; UI e cérebro leem dele |
 | TD-11 | **Dois catálogos de "capacidade"**: `features/crew/capabilities.ts` (49 itens de marketing com `stage`) e o `CapabilityRegistry` (34 contratos técnicos). As ferramentas do cérebro usam uma terceira nomenclatura (`consult_accounts`, `generate_collection`) e a tabela `tools`, uma quarta | [capabilities.ts](../../src/features/crew/capabilities.ts), [capability-registry.ts](../../src/integrations/core/capability-registry.ts), seed | Fonte única: `CapabilityRegistry`; UI deriva o catálogo dele; remover `tools`/`employee_tools` ou mapear |
-| TD-12 | **Dois `ProviderRegistry`** (IA e integrações) | `agents/providers`, `integrations/core` | Apagar o de IA (não usado) |
+| TD-12 | **Dois `ProviderRegistry`** (IA e integrações) | `agents/providers`, `integrations/core` | Resolvido: o de IA virou a fábrica de provedores do [Afterme Engine](../architecture/AFTERME_ENGINE.md) |
 | TD-13 | **Três stores locais quase idênticos** (cobranças, cotações, e-mails de Sofia/Lucas): fila em memória + JSON em disco + máquina de estados `awaiting_approval → sending → sent/failed` | `features/finance/local-collection-store.ts`, `features/procurement/local-quote-request-store.ts`, `features/customer-operations/local-outbound-email-store.ts` | Substituir pela `integration_actions` + Gateway (`email.send`) |
 | TD-14 | **Rotas `approve-and-send` / `retry` copiadas** para Ana e Carlos; Sofia/Lucas já usam helper | `app/api/ana/*`, `app/api/carlos/*` | Uma rota de execução de ação aprovada (já existe: `/api/integrations/approvals/:id/execute`) |
 | TD-15 | **Três implementações de OAuth token store** | callback Google inline, `google/local-credential-store.ts`, `conta-azul/credential-store.ts` | Um `OAuthCredentialStore` genérico por organização/provider |
@@ -37,9 +37,9 @@ Princípio de priorização para a Crew 2.0: **primeiro o que bloqueia a Ana em 
 
 | ID | Item | Ação |
 |---|---|---|
-| TD-20 | `agents/orchestration/orchestrator.ts`, `agents/tools/mock-tools.ts`, `agents/providers/provider-registry.ts`, `delegationSchema` em `agents/core/contracts.ts` | Remover |
+| TD-20 | `agents/orchestration/orchestrator.ts`, `agents/tools/mock-tools.ts`, `delegationSchema` em `agents/core/contracts.ts` | Remover |
 | TD-21 | `integrations/events/*`, `integrations/webhooks/webhook-engine.ts` (testados, não usados) | **Manter** e ligar na fase de gatilhos (são a base certa para e-mail → Ana) |
-| TD-22 | Tabelas sem uso: `employee_memories`, `conversations`, `messages`, `employee_tools`, `tools`, `trigger_rules`, `integration_webhook_deliveries`, `employee_metrics`, `crew_briefings`, `briefing_items` | Manter as que entram no roadmap (trigger_rules, webhook_deliveries, memories); documentar o resto como "reservado" ou remover em migration futura |
+| TD-22 | Tabelas sem uso: `employee_memories`, `employee_tools`, `tools`, `trigger_rules`, `integration_webhook_deliveries`, `employee_metrics`, `crew_briefings`, `briefing_items` | Manter as que entram no roadmap (trigger_rules, webhook_deliveries, memories); documentar o resto como "reservado" ou remover em migration futura |
 | TD-23 | `tests/orchestration.test.mjs` tautológico | Substituir por teste do `ContinuousWorker` com store falso |
 | TD-24 | Pastas `IDEIAS/`, `ideiasdoclaude.txt`, `Designer/` na raiz do código | Mover para fora do repositório de produto ou para `docs/ideas` |
 

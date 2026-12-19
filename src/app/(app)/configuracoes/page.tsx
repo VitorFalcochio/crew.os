@@ -13,9 +13,11 @@ import Link from "next/link";
 import { toast } from "sonner";
 import { Pause, Play, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { Badge } from "@/design-system/components/badge";
-import { Button, buttonClassName } from "@/design-system/components/button";
+import { Button } from "@/design-system/components/button";
 import { Checkbox, Field, Input, Select, Textarea } from "@/design-system/components/field";
 import { ChatTopbar } from "@/components/conversation/chat-ui";
+import { IntegrationLogo } from "@/components/ui/integration-logo";
+import { APIProviderSection } from "@/components/settings/api-provider-section";
 import { useDemo } from "@/features/demo/demo-provider";
 import { chatHref } from "@/features/shell/navigation";
 import { currency } from "@/lib/utils";
@@ -24,7 +26,7 @@ import "@/components/conversation/chat.css";
 import "./settings.css";
 
 const SECTION_FOR_TAB: Record<string, string> = {
-  geral: "empresa", operacao: "seguranca", notificacoes: "seguranca", integracoes: "integracoes", rotinas: "rotinas", assinatura: "assinatura",
+  geral: "empresa", operacao: "seguranca", notificacoes: "seguranca", integracoes: "integracoes", rotinas: "rotinas", assinatura: "assinatura", provedor: "provedor-api",
 };
 const ROLE_LABEL: Record<string, string> = { owner: "Proprietário", admin: "Administrador", manager: "Gestor", member: "Membro" };
 const CONTA_AZUL_ERROR: Record<string, string> = {
@@ -35,7 +37,6 @@ const CONTA_AZUL_ERROR: Record<string, string> = {
   storage_failed: "A autorização foi aceita, mas a Afterme não conseguiu proteger as credenciais. Confira o cofre e o Supabase na Vercel.",
 };
 const PLAN_PRICE = 299;
-const PLAN_INCLUDED = 3;
 
 export default function SettingsPage() {
   const { ready, account, employees, backendEnabled, resetLocalMvp } = useDemo();
@@ -58,7 +59,6 @@ export default function SettingsPage() {
     return () => window.clearTimeout(timeout);
   }, [ready]);
 
-  const hired = employees.filter((employee) => employee.hired);
 
   return (
     <>
@@ -87,13 +87,14 @@ export default function SettingsPage() {
                 {!backendEnabled && <li>Neste ambiente local nada é enviado para fora: as ações são simuladas e aparecem marcadas como tal.</li>}
               </ul>
               <p className="am-settings__note">Ajustar a autonomia por funcionário chega com a política única de autonomia (Fase 1). Até lá, as regras acima valem para toda a equipe.</p>
-              {hired.length > 0 && (
+              {employees.length > 0 && (
                 <p className="am-settings__links">
-                  Permissões e ferramentas de cada funcionário: {hired.map((employee, index) => <span key={employee.id}>{index > 0 && " · "}<Link href={`/equipe/${encodeURIComponent(employee.id)}`}>{employee.name}</Link></span>)}
+                  Permissões e ferramentas de cada funcionário: {employees.map((employee, index) => <span key={employee.id}>{index > 0 && " · "}<Link href={`/equipe/${encodeURIComponent(employee.id)}`}>{employee.name}</Link></span>)}
                 </p>
               )}
             </section>
 
+            <APIProviderSection />
             <IntegrationsSection />
             <RoutinesSection />
 
@@ -197,7 +198,7 @@ function IntegrationsSection() {
             : integration.connected && integration.lastSyncAt ? `Sincronizada em ${new Date(integration.lastSyncAt).toLocaleString("pt-BR")}` : integration.description;
           return (
             <li key={integration.provider ?? integration.id} className="am-settings__row">
-              <span className="am-settings__mark" aria-hidden="true">{integration.initials}</span>
+              <span className="am-settings__mark" aria-hidden="true"><IntegrationLogo provider={integration.provider} id={integration.id} /></span>
               <div className="am-settings__row-text"><strong>{integration.name}</strong><span>{detail}</span></div>
               <Badge tone={status.tone}>{status.label}</Badge>
               <div className="am-settings__row-actions">
@@ -224,11 +225,10 @@ const CADENCE: Record<number, string> = { 60: "A cada hora", 1440: "Diariamente"
 
 function RoutinesSection() {
   const { employees, backendEnabled } = useDemo();
-  const hired = employees.filter((employee) => employee.hired);
   const [routines, setRoutines] = useState<Routine[]>();
   const [loadError, setLoadError] = useState<string>();
   const [showForm, setShowForm] = useState(false);
-  const [form, setForm] = useState({ employeeId: hired[0]?.id ?? "", title: "", description: "", cadenceMinutes: 1440, requiresApproval: true });
+  const [form, setForm] = useState({ employeeId: employees[0]?.id ?? "", title: "", description: "", cadenceMinutes: 1440, requiresApproval: true });
 
   useEffect(() => {
     if (!backendEnabled) return;
@@ -245,10 +245,10 @@ function RoutinesSection() {
 
   async function create(event: React.FormEvent) {
     event.preventDefault();
-    const response = await fetch("/api/recurring", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...form, employeeId: form.employeeId || hired[0]?.id, priority: "media", timezone: "America/Sao_Paulo" }) });
+    const response = await fetch("/api/recurring", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...form, employeeId: form.employeeId || employees[0]?.id, priority: "media", timezone: "America/Sao_Paulo" }) });
     if (!response.ok) { toast.error("Não foi possível criar a rotina", { description: ((await response.json().catch(() => ({}))) as { error?: string }).error }); return; }
     const { data } = await response.json() as { data: { id: string } };
-    setRoutines((current) => [...(current ?? []), { id: data.id, ...form, employeeId: form.employeeId || hired[0]?.id || "", nextRunAt: "Na próxima janela", active: true }]);
+    setRoutines((current) => [...(current ?? []), { id: data.id, ...form, employeeId: form.employeeId || employees[0]?.id || "", nextRunAt: "Na próxima janela", active: true }]);
     setShowForm(false);
     setForm((current) => ({ ...current, title: "", description: "" }));
     toast.success("Rotina criada", { description: "A primeira execução foi agendada." });
@@ -271,7 +271,7 @@ function RoutinesSection() {
     <section className="am-settings__section" id="rotinas" aria-labelledby="rotinas-title">
       <div className="am-settings__head">
         <h2 id="rotinas-title">Rotinas</h2>
-        {backendEnabled && hired.length > 0 && !showForm && <Button size="sm" variant="secondary" onClick={() => setShowForm(true)}><Plus size={13} aria-hidden="true" />Nova rotina</Button>}
+        {backendEnabled && employees.length > 0 && !showForm && <Button size="sm" variant="secondary" onClick={() => setShowForm(true)}><Plus size={13} aria-hidden="true" />Nova rotina</Button>}
       </div>
       {!backendEnabled ? (
         <p className="am-settings__note">Rotinas automáticas rodam só no modo conectado. Neste ambiente local nada é agendado.</p>
@@ -284,7 +284,7 @@ function RoutinesSection() {
           {showForm && (
             <form className="am-settings__form" onSubmit={create}>
               <div className="am-settings__grid">
-                <Field label="Responsável"><Select value={form.employeeId} onChange={(event) => setForm({ ...form, employeeId: event.target.value })}>{hired.map((employee) => <option key={employee.id} value={employee.id}>{employee.name}</option>)}</Select></Field>
+                <Field label="Responsável"><Select value={form.employeeId} onChange={(event) => setForm({ ...form, employeeId: event.target.value })}>{employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.name}</option>)}</Select></Field>
                 <Field label="Frequência"><Select value={form.cadenceMinutes} onChange={(event) => setForm({ ...form, cadenceMinutes: Number(event.target.value) })}>{Object.entries(CADENCE).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</Select></Field>
               </div>
               <Field label="Título" required><Input minLength={4} maxLength={160} value={form.title} placeholder="Ex.: Revisar pagamentos vencidos" onChange={(event) => setForm({ ...form, title: event.target.value })} /></Field>
@@ -322,18 +322,13 @@ function RoutinesSection() {
 
 function PlanSummary() {
   const { employees } = useDemo();
-  const hired = employees.filter((employee) => employee.hired);
-  const extras = hired.slice(PLAN_INCLUDED);
-  const total = PLAN_PRICE + extras.reduce((sum, employee) => sum + employee.monthlyPrice, 0);
   return (
     <>
       <dl className="am-settings__facts">
-        <div><dt>Plano</dt><dd>Crew Starter · {currency(PLAN_PRICE)}/mês, até {PLAN_INCLUDED} funcionários</dd></div>
-        <div><dt>Equipe</dt><dd>{hired.length === 0 ? "Nenhum funcionário contratado" : hired.map((employee, index) => <span key={employee.id}>{index > 0 && ", "}<Link href={chatHref(employee)}>{employee.name}</Link>{index >= PLAN_INCLUDED && ` (+${currency(employee.monthlyPrice)})`}</span>)}</dd></div>
-        <div><dt>Valor mensal</dt><dd>{currency(total)}</dd></div>
+        <div><dt>Plano</dt><dd>Crew Starter · {currency(PLAN_PRICE)}/mês, com toda a equipe incluída</dd></div>
+        <div><dt>Equipe</dt><dd>{employees.map((employee, index) => <span key={employee.id}>{index > 0 && ", "}<Link href={chatHref(employee)}>{employee.name}</Link></span>)}</dd></div>
       </dl>
       <p className="am-settings__note">A cobrança ainda não está ativa: nenhum valor é cobrado e não há forma de pagamento cadastrada.</p>
-      <div><Link href="/catalogo" className={buttonClassName({ size: "sm", variant: "secondary" })}>Ajustar equipe</Link></div>
     </>
   );
 }

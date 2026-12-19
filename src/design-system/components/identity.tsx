@@ -3,19 +3,11 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { clsx } from "clsx";
 
-/* ------------------------------------------------------------------ marca (provisória) */
-
-/**
- * Marca PROVISÓRIA da Afterme: monograma geométrico + palavra.
- * O "a" é um arco que segue além do círculo, a ideia de continuidade de "O trabalho continua."
- * O logotipo definitivo deve ser desenhado por um designer de marca.
- */
+/** Símbolo oficial: duas faixas curvas em continuidade. */
 export function AftermeMark({ size = 24, title }: { size?: number; title?: string }) {
   return (
-    <svg className="am-logo__mark" width={size} height={size} viewBox="0 0 24 24" role={title ? "img" : undefined} aria-hidden={title ? undefined : true} aria-label={title}>
-      <rect width="24" height="24" rx="7" fill="currentColor" />
-      <path d="M15.6 16.4V11.3a3.6 3.6 0 1 0-1.05 2.55" fill="none" stroke="var(--am-surface, #fff)" strokeWidth="2.1" strokeLinecap="round" />
-      <circle cx="18.6" cy="16.4" r="1.6" fill="var(--am-brand, #c2461a)" />
+    <svg className="am-logo__mark" width={size} height={size} viewBox="0 0 80 72" fill="currentColor" role={title ? "img" : undefined} aria-hidden={title ? undefined : true} aria-label={title}>
+      <path d="M4 36h11C34 36 30 8 52 8h10v12H52C39 20 42 48 15 48H4z"/><g transform="translate(14 14)"><path d="M4 36h11C34 36 30 8 52 8h10v12H52C39 20 42 48 15 48H4z"/></g>
     </svg>
   );
 }

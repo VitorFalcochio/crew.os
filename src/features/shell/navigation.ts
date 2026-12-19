@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { Inbox, ListPlus, MessageSquarePlus, PanelsTopLeft, ReceiptText, Settings, UserPlus, UserRound } from "lucide-react";
+import { ListPlus, MessageSquarePlus, PanelsTopLeft, ReceiptText, Settings, UserRound } from "lucide-react";
 import { characterIdFor } from "@/design-system/components/character";
 
 /**
@@ -10,8 +10,9 @@ import { characterIdFor } from "@/design-system/components/character";
  * - oculta: existe e abre por URL, mas fica fora da navegação até funcionar de verdade.
  *
  * Limpeza de 2026-12-17 (decisão do gestor): Aprovações, Atividades e Delegações saíram do produto
- * (a Central de pendências e a conversa cobrem); Diretor, Briefing, Compras, Atendimento, Comercial,
+ * (a conversa cobre, e em 2026-12-18 também absorveu a Central de pendências); Diretor, Briefing, Compras, Atendimento, Comercial,
  * Rotinas e a lista da equipe viraram redirecionamentos para a conversa ou Configurações.
+ * Em 2026-12-18 a contratação acabou: todos os funcionários já fazem parte da equipe.
  */
 export type ShellRouteGroup = "principal" | "mais" | "contexto" | "oculta";
 
@@ -26,8 +27,6 @@ export interface ShellRoute {
 
 export const shellRoutes: ShellRoute[] = [
   { href: "/chat", label: "Nova conversa", icon: MessageSquarePlus, group: "principal" },
-  { href: "/pendencias", label: "Central de pendências", icon: Inbox, group: "principal" },
-  { href: "/catalogo", label: "Contratar funcionário", icon: UserPlus, group: "principal" },
   { href: "/configuracoes", label: "Configurações", icon: Settings, group: "principal" },
 
   { href: "/workspace", label: "Workspace", icon: PanelsTopLeft, group: "mais" },
@@ -45,6 +44,11 @@ export const DEPARTMENT_WORKSPACE: Record<string, string> = {
   Financeiro: "/financeiro",
 };
 
+/** Marta (fiscal) é do departamento Financeiro, mas a área de trabalho e os documentos são da Ana. */
+export function employeeWorkspace(employee: { department: string; role: string }): string | undefined {
+  return /fiscal/i.test(employee.role) ? undefined : DEPARTMENT_WORKSPACE[employee.department];
+}
+
 function matches(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
@@ -60,6 +64,9 @@ export function activeRoute(pathname: string) {
 export function employeeSlug(employee: { id: string; name: string }) {
   return characterIdFor(employee.name) ?? employee.id;
 }
+
+/** Conversa com a equipe toda; a rota estática vence /chat/[funcionário]. */
+export const TEAM_CHAT_HREF = "/chat/geral";
 
 export function chatHref(employee: { id: string; name: string }) {
   return `/chat/${encodeURIComponent(employeeSlug(employee))}`;
@@ -96,6 +103,7 @@ export function shellBreadcrumbs(pathname: string, context: { organization: stri
 
 /** Título da aba. Em /chat/[slug], usa o nome do funcionário quando conhecido. */
 export function shellDocumentTitle(pathname: string, context: { employeeName?: (slug: string) => string | undefined } = {}) {
+  if (pathname === TEAM_CHAT_HREF) return "Geral · Afterme";
   const slug = chatSlugFromPath(pathname);
   if (slug) return `${context.employeeName?.(decodeURIComponent(slug)) ?? "Conversa"} · Afterme`;
   const route = activeRoute(pathname);
@@ -104,5 +112,5 @@ export function shellDocumentTitle(pathname: string, context: { employeeName?: (
 
 /** Rotas com layout de conversa: sem cabeçalho clássico, conteúdo em altura total. */
 export function isImmersiveRoute(pathname: string) {
-  return pathname === "/chat" || pathname.startsWith("/chat/") || pathname === "/pendencias" || pathname === "/configuracoes";
+  return pathname === "/chat" || pathname.startsWith("/chat/") || pathname === "/configuracoes";
 }

@@ -3,6 +3,7 @@ import { clsx } from "clsx";
 import { aftermeFontVariables } from "./fonts";
 import "./tokens.css";
 import "./components.css";
+import "./rebrand.css";
 
 export type AftermeTheme = "light" | "dark";
 

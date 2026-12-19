@@ -78,7 +78,7 @@ test("isolamento: cada organização só enxerga os próprios dados", async () =
 test("isolamento: não é possível criar tarefa nem alterar dados em outra organização", async () => {
   const db = await fresh();
   try {
-    await rejects(() => asUser(db, OWNER_A, (tx) => tx.query(`insert into public.tasks (organization_id, employee_id, title, description, priority, created_by) values ($1,$2,'x','invasão','alta',$3)`, [ORG_B, EMP_B, OWNER_A])), /row-level security/);
+    await rejects(() => asUser(db, OWNER_A, (tx) => tx.query(`insert into public.tasks (organization_id, employee_id, title, description, priority, created_by) values ($1,$2,'x','invasão','alta',$3)`, [ORG_B, EMP_B, OWNER_A])), /row-level security|Task requester is not authorized/);
     const updated = await asUser(db, OWNER_A, (tx) => tx.query(`update public.tasks set title = 'hackeado' where organization_id = $1`, [ORG_B]));
     assert.equal(updated.affectedRows, 0);
     const title = (await db.query<{ title: string }>(`select title from public.tasks where id = $1`, [TASK_B])).rows[0].title;
@@ -279,11 +279,12 @@ test("seed: catálogo é idempotente e não cria empresa; demo é separado e apl
     const catalog = readFileSync("supabase/seed.sql", "utf8");
     await db.exec(catalog);
     await db.exec(catalog);
-    assert.equal(await count(db, "select 1 from public.employee_templates"), 5);
+    assert.equal(await count(db, "select 1 from public.employee_templates where published"), 7);
     assert.equal(await count(db, "select 1 from public.organizations"), 0, "catálogo não cria tenant");
     await db.exec(`insert into auth.users (id, email) values ('30000000-0000-0000-0000-000000000001','demo@crew.test')`);
     await db.exec(readFileSync("supabase/seed/demo.sql", "utf8"));
     assert.equal(await count(db, "select 1 from public.organizations where slug = 'construtora-alpha'"), 1);
+    assert.equal(await count(db, "select 1 from public.digital_employees"), 7, "demo com a equipe completa, sem duplicar");
   } finally { await db.close(); }
 });
 
@@ -309,7 +310,7 @@ async function phase0Catalog(db: PGlite) {
 test("rollback da Fase 0 restaura o schema anterior e a migration pode ser reaplicada", async () => {
   const { readFileSync } = await import("node:fs");
   const before = await createMigratedDatabase({ upTo: "202608110001_conta_azul_financial_sync.sql" });
-  const db = await createMigratedDatabase();
+  const db = await createMigratedDatabase({ upTo: "202612160001_phase0_security_runtime_hardening.sql" });
   try {
     const expectedBefore = await phase0Catalog(before);
     const expectedAfter = await phase0Catalog(db);
@@ -371,5 +372,307 @@ test("auditoria Conta Azul: sinaliza indícios de INT-02/03 sem alterar nenhum d
 
     const afterFix = (await db.exec(sql.replace("fix_deployed_at = 'infinity'", "fix_deployed_at = '2026-11-01 00:00:00+00'"))).flatMap((r) => r.rows as Record<string, unknown>[]);
     assert.equal(afterFix.filter((row) => typeof row.sinal === "string").length, 0, "linhas importadas depois da correção não são sinalizadas");
+  } finally { await db.close(); }
+});
+
+// ------------------------------------------------------------------ Afterme Engine
+const VIEWER_A = "aaaaaaaa-0000-4000-8000-0000000000a4";
+const openChat = async (db: PGlite, user: string, org = ORG_A, employee = EMP_A, channel = "direct") =>
+  (await asUser(db, user, (tx) => tx.query<{ id: string }>(`insert into public.conversations (organization_id, employee_id, created_by, channel, title) values ($1,$2,$3,$4,'Ana') returning id`, [org, employee, user, channel]))).rows[0].id;
+const say = (db: PGlite, user: string, conversation: string, type = "user", sender = user, metadata = "{}") =>
+  asUser(db, user, (tx) => tx.query(`insert into public.messages (conversation_id, sender_type, sender_id, content, metadata) values ($1,$2,$3,'oi',$4::jsonb)`, [conversation, type, sender, metadata]));
+
+test("Fase 0: viewer lê a própria empresa, mas não cria tarefas, eventos nem memória operacional", async () => {
+  const db = await fresh();
+  try {
+    await db.exec(`insert into auth.users (id,email) values ('${VIEWER_A}','viewer@a.test'); insert into public.organization_members (organization_id,user_id,role) values ('${ORG_A}','${VIEWER_A}','viewer')`);
+    assert.ok(await asUser(db, VIEWER_A, (tx) => count(tx, "select 1 from public.tasks")) > 0);
+    assert.equal(await asUser(db, VIEWER_A, (tx) => count(tx, `select 1 from public.tasks where organization_id='${ORG_B}'`)), 0);
+    const commands = [
+      `insert into public.tasks (organization_id,employee_id,title,description,priority,created_by) values ('${ORG_A}','${EMP_A}','Tentativa','Bloqueada','alta','${VIEWER_A}')`,
+      `insert into public.automation_events (organization_id,source,event_type,idempotency_key) values ('${ORG_A}','viewer','test','viewer-test')`,
+      `insert into public.employee_memories (organization_id,employee_id,memory_type,title,content) values ('${ORG_A}','${EMP_A}','operational','Instrução','Tentativa')`,
+    ];
+    for (const sql of commands) await assert.rejects(asUser(db, VIEWER_A, (tx) => tx.query(sql)), /row-level security|Task requester is not authorized/);
+    await assert.rejects(asUser(db, null, (tx) => tx.query(commands[0]), "service_role"), /Task requester is not authorized/);
+    for (const rpc of ["claim_next_job('viewer',10)", "enqueue_due_recurring_delegations(10)"])
+      await assert.rejects(asUser(db, VIEWER_A, (tx) => tx.query(`select public.${rpc}`)), /permission denied/);
+    await asUser(db, MEMBER_A, (tx) => tx.query(`insert into public.tasks (organization_id,employee_id,title,description,priority,created_by) values ('${ORG_A}','${EMP_A}','Permitida','Preserva escrita de member','alta','${MEMBER_A}')`));
+  } finally { await db.close(); }
+});
+
+test("Fase 0: FKs compostas rejeitam referências cruzadas inclusive com service_role", async () => {
+  const db = await fresh();
+  try {
+    const updates = [
+      [`tasks`, `employee_id='${EMP_B}'`, `id='${TASK_A}'`],
+      [`tasks`, `parent_task_id='${TASK_B}'`, `id='${TASK_A}'`],
+      [`approvals`, `task_id='${TASK_B}'`, `id='${APPROVAL_A}'`],
+      [`approvals`, `employee_id='${EMP_B}'`, `id='${APPROVAL_A}'`],
+      [`jobs`, `task_id='${TASK_B}'`, `task_id='${TASK_A}'`],
+      [`jobs`, `employee_id='${EMP_B}'`, `task_id='${TASK_A}'`],
+    ];
+    for (const [table, change, where] of updates)
+      await assert.rejects(asUser(db, null, (tx) => tx.query(`update public.${table} set ${change} where ${where}`), "service_role"), /p0_tenant_|foreign key/);
+    for (const org of [ORG_A, ORG_B]) {
+      const foreignEmployee = org === ORG_A ? EMP_B : EMP_A;
+      await assert.rejects(asUser(db, null, (tx) => tx.query(`insert into public.employee_memories (organization_id,employee_id,memory_type,title,content) values ('${org}','${foreignEmployee}','operational','x','x')`), "service_role"), /p0_tenant_|foreign key/);
+      await assert.rejects(asUser(db, null, (tx) => tx.query(`insert into public.provider_runs (organization_id,employee_id,operation,provider,model,model_route,status) values ('${org}','${foreignEmployee}','chat','test','test','chat','succeeded')`), "service_role"), /p0_tenant_|foreign key/);
+    }
+    await assert.rejects(asUser(db, null, (tx) => tx.query(`update public.tasks set organization_id='${ORG_B}',employee_id='${EMP_B}' where id='${TASK_A}'`), "service_role"), /organization_id is immutable/);
+    const uncovered = await db.query(`select c.conname from pg_constraint c
+      join pg_class child on child.oid=c.conrelid join pg_namespace ns on ns.oid=child.relnamespace
+      join pg_class parent on parent.oid=c.confrelid
+      where c.contype='f' and cardinality(c.conkey)=1 and ns.nspname='public'
+      and exists(select 1 from pg_attribute where attrelid=child.oid and attname='organization_id')
+      and exists(select 1 from pg_attribute where attrelid=parent.oid and attname='organization_id')
+      and not exists(select 1 from pg_constraint fence where fence.conrelid=c.conrelid and fence.confrelid=c.confrelid and fence.conname like 'p0_tenant_%' and fence.convalidated and c.conkey[1]=any(fence.conkey))`);
+    assert.deepEqual(uncovered.rows, [], "nenhuma FK entre tabelas de tenant fica sem proteção composta");
+  } finally { await db.close(); }
+});
+
+test("Fase 0: filhos sem organization_id e mensagens administrativas validam seu tenant", async () => {
+  const db = await fresh();
+  try {
+    const chatA = await openChat(db, OWNER_A);
+    const chatB = await openChat(db, OWNER_B, ORG_B, EMP_B);
+    const admin = (sql: string) => asUser(db, null, (tx) => tx.query(sql), "service_role");
+    await assert.rejects(admin(`insert into public.task_steps(task_id,employee_id,step_order,title) values ('${TASK_A}','${EMP_B}',1,'x')`), /Invalid inherited tenant/);
+    await assert.rejects(admin(`insert into public.messages(conversation_id,sender_type,sender_id,content) values ('${chatA}','employee','${EMP_B}','vazamento')`), /Message employee/);
+    await assert.rejects(admin(`insert into public.messages(conversation_id,sender_type,sender_id,content) values ('${chatA}','user','${OWNER_B}','vazamento')`), /Message user/);
+    const message = (await admin(`insert into public.messages(conversation_id,sender_type,content) values ('${chatA}','system','aviso') returning id`)).rows[0] as { id: string };
+    await assert.rejects(admin(`update public.messages set conversation_id='${chatB}' where id='${message.id}'`), /Invalid inherited tenant/);
+    await admin(`insert into public.task_steps(task_id,employee_id,step_order,title) values ('${TASK_A}','${EMP_A}',1,'válida')`);
+    await assert.rejects(admin(`update public.task_steps set task_id='${TASK_B}',employee_id='${EMP_B}' where task_id='${TASK_A}'`), /Invalid inherited tenant/);
+    const briefing = (await admin(`insert into public.crew_briefings(organization_id,period_type,period_start,period_end,title,summary,created_by) values ('${ORG_A}','day',current_date,current_date,'x','x','${OWNER_A}') returning id`)).rows[0] as { id: string };
+    await assert.rejects(admin(`insert into public.briefing_items(briefing_id,employee_id,item_order,headline,message) values ('${briefing.id}','${EMP_B}',1,'x','x')`), /Invalid inherited tenant/);
+    const tool = (await db.query<{ id: string }>("insert into public.tools(key,name,description,category) values ('phase0-test','Teste','Teste','test') returning id")).rows[0];
+    const assignment = (await admin(`insert into public.employee_tools(employee_id,tool_id) values ('${EMP_A}','${tool.id}') on conflict(employee_id,tool_id) do update set enabled=true returning id`)).rows[0] as { id: string };
+    await assert.rejects(admin(`update public.employee_tools set employee_id='${EMP_B}' where id='${assignment.id}'`), /Invalid inherited tenant/);
+  } finally { await db.close(); }
+});
+
+test("Fase 0: referências válidas preservam ON DELETE SET NULL sem apagar o tenant", async () => {
+  const db = await fresh();
+  try {
+    const extra = (await db.query<{ id: string }>(`insert into public.digital_employees(organization_id,name,role_name,department,seniority,description,monthly_price,status) values ('${ORG_A}','Extra','Analista','Operação','pleno','x',0,'disponivel') returning id`)).rows[0].id;
+    await db.query(`update public.approvals set employee_id=$1 where id=$2`, [extra, APPROVAL_A]);
+    await db.query(`delete from public.digital_employees where id=$1`, [extra]);
+    assert.deepEqual((await db.query(`select employee_id,organization_id from public.approvals where id=$1`, [APPROVAL_A])).rows, [{ employee_id: null, organization_id: ORG_A }]);
+  } finally { await db.close(); }
+});
+
+test("Fase 0: migration aborta em dados inconsistentes sem excluir linhas e permite reconciliação", async () => {
+  const { readFileSync } = await import("node:fs");
+  const db = await fresh({ upTo: "202612180003_chat_artifacts.sql" });
+  const migration = readFileSync("supabase/migrations/202612190001_phase0_tenant_boundaries.sql", "utf8");
+  try {
+    await db.query(`update public.tasks set employee_id=$1 where id=$2`, [EMP_B, TASK_A]);
+    await assert.rejects(db.exec(migration), /p0_tenant_|foreign key/);
+    await db.exec("rollback");
+    assert.equal((await db.query<{ employee_id: string }>(`select employee_id from public.tasks where id=$1`, [TASK_A])).rows[0].employee_id, EMP_B);
+    assert.equal((await db.query("select 1 from pg_constraint where conname like 'p0_tenant_%'")).rows.length, 0);
+    await db.query(`update public.tasks set employee_id=$1 where id=$2`, [EMP_A, TASK_A]);
+    await db.exec(migration);
+    await assert.rejects(db.query(`update public.tasks set employee_id=$1 where id=$2`, [EMP_B, TASK_A]), /p0_tenant_|foreign key/);
+  } finally { await db.close(); }
+});
+
+test("Fase 0: preflight, rollback e reaplicação preservam dados e catálogo", async () => {
+  const { readFileSync } = await import("node:fs");
+  // Reversing an older release is tested before dependent runtime migrations exist.
+  const db = await fresh({ upTo: "202612190001_phase0_tenant_boundaries.sql" });
+  try {
+    await db.exec(readFileSync("supabase/preflight/202612190001_phase0_tenant_boundaries.sql", "utf8"));
+    const catalog = async () => (await db.query(`select conname,convalidated,pg_get_constraintdef(oid) as definition from pg_constraint where conname like 'p0_tenant_%' order by conname`)).rows;
+    const after = await catalog();
+    assert.ok(after.length > 25);
+    await db.exec(readFileSync("supabase/rollback/202612190001_phase0_tenant_boundaries.down.sql", "utf8"));
+    assert.equal((await catalog()).length, 0);
+    assert.equal(await count(db, "select 1 from public.tasks"), 2);
+    await db.exec(readFileSync("supabase/migrations/202612190001_phase0_tenant_boundaries.sql", "utf8"));
+    assert.deepEqual(await catalog(), after);
+    assert.equal(await count(db, "select 1 from public.tasks"), 2);
+  } finally { await db.close(); }
+});
+
+test("Fase 0: agendamento administrativo ignora criador rebaixado ou removido", async () => {
+  const db = await fresh();
+  try {
+    await db.query(`insert into public.recurring_delegations(organization_id,employee_id,title,description,cadence_minutes,next_run_at,created_by) values ($1,$2,'Recorrente','Somente autorizado',15,now()-interval '1 hour',$3)`, [ORG_A, EMP_A, MEMBER_A]);
+    await db.query(`update public.organization_members set role='viewer' where user_id=$1`, [MEMBER_A]);
+    const enqueue = () => asUser(db, null, (tx) => tx.query<{ n: number }>("select public.enqueue_due_recurring_delegations(10) as n"), "service_role");
+    assert.equal((await enqueue()).rows[0].n, 0);
+    await db.query(`delete from public.organization_members where user_id=$1`, [MEMBER_A]);
+    assert.equal((await enqueue()).rows[0].n, 0);
+    await db.query(`insert into public.organization_members(organization_id,user_id,role) values ($1,$2,'member')`, [ORG_A, MEMBER_A]);
+    assert.equal((await enqueue()).rows[0].n, 1);
+  } finally { await db.close(); }
+});
+
+test("engine: conversa é só de quem a criou, dentro e fora da empresa", async () => {
+  const db = await fresh();
+  try {
+    const chat = await openChat(db, MEMBER_A);
+    await say(db, MEMBER_A, chat);
+    assert.equal(await asUser(db, MEMBER_A, (tx) => count(tx, "select 1 from public.messages")), 1);
+    for (const other of [OWNER_A, MANAGER_A, OWNER_B, OUTSIDER]) {
+      assert.equal(await asUser(db, other, (tx) => count(tx, "select 1 from public.conversations")), 0);
+      assert.equal(await asUser(db, other, (tx) => count(tx, "select 1 from public.messages")), 0);
+      await rejects(() => say(db, other, chat), /row-level security|Message user does not own conversation/);
+    }
+    await rejects(() => openChat(db, OWNER_A, ORG_B, EMP_B), /row-level security/);
+    await rejects(() => openChat(db, OWNER_A, ORG_A, EMP_B), /row-level security/);
+    await rejects(() => asUser(db, OWNER_A, (tx) => tx.query(`insert into public.conversations (organization_id, employee_id, created_by, title) values ($1,$2,$3,'x')`, [ORG_A, EMP_A, MEMBER_A])), /row-level security/);
+    await rejects(() => openChat(db, MEMBER_A), /conversations_one_per_channel/);
+    await openChat(db, MEMBER_A, ORG_A, EMP_A, "team");
+  } finally { await db.close(); }
+});
+
+test("engine: ninguém forja a fala da Ana, altera mensagem ou conversa como viewer", async () => {
+  const db = await fresh();
+  try {
+    await db.exec(`insert into auth.users (id, email) values ('${VIEWER_A}','viewer@a.test'); insert into public.organization_members (organization_id, user_id, role) values ('${ORG_A}','${VIEWER_A}','viewer');`);
+    const chat = await openChat(db, OWNER_A);
+    await say(db, OWNER_A, chat);
+    await rejects(() => say(db, OWNER_A, chat, "employee", EMP_A), /row-level security/);
+    await rejects(() => say(db, OWNER_A, chat, "user", MEMBER_A), /row-level security|Message user does not own conversation/);
+    await rejects(() => say(db, OWNER_A, chat, "user", OWNER_A, '{"engine":{}}'), /row-level security/);
+    assert.equal((await asUser(db, OWNER_A, (tx) => tx.query("update public.messages set content = 'outra'"))).affectedRows, 0);
+    await rejects(() => openChat(db, VIEWER_A), /row-level security/);
+    await asUser(db, null, (tx) => tx.query(`insert into public.messages (conversation_id, sender_type, sender_id, content) values ($1,'employee',$2,'resposta')`, [chat, EMP_A]), "service_role");
+    assert.equal(await asUser(db, OWNER_A, (tx) => count(tx, "select 1 from public.messages where sender_type = 'employee'")), 1);
+  } finally { await db.close(); }
+});
+
+test("engine: consumo é gravado só pelo servidor e lido só por managers da empresa", async () => {
+  const db = await fresh();
+  try {
+    const insert = `insert into public.provider_runs (organization_id, employee_id, user_id, operation, provider, model, model_route, status, input_tokens, output_tokens) values ('${ORG_A}','${EMP_A}','${MEMBER_A}','chat','openai','m','chat','succeeded',10,5)`;
+    await rejects(() => asUser(db, OWNER_A, (tx) => tx.query(insert)), /row-level security/);
+    await asUser(db, null, (tx) => tx.query(insert), "service_role");
+    assert.equal(await asUser(db, MANAGER_A, (tx) => count(tx, "select 1 from public.provider_runs")), 1);
+    for (const other of [MEMBER_A, OWNER_B]) assert.equal(await asUser(db, other, (tx) => count(tx, "select 1 from public.provider_runs")), 0);
+  } finally { await db.close(); }
+});
+
+test("rollback do engine devolve o schema anterior e a migration pode ser reaplicada", async () => {
+  const { readFileSync } = await import("node:fs");
+  const before = await createMigratedDatabase({ upTo: "202612160001_phase0_security_runtime_hardening.sql" });
+  const db = await createMigratedDatabase({ upTo: "202612180001_afterme_engine.sql" });
+  const catalog = async (target: PGlite) => ({ ...(await phase0Catalog(target)), columns: (await target.query(`select table_name, column_name from information_schema.columns where table_schema = 'public' order by 1, 2`)).rows });
+  try {
+    const after = await catalog(db);
+    await db.exec(readFileSync("supabase/rollback/202612180001_afterme_engine.down.sql", "utf8"));
+    assert.deepEqual(await catalog(db), await catalog(before));
+    await db.exec(readFileSync("supabase/migrations/202612180001_afterme_engine.sql", "utf8"));
+    assert.deepEqual(await catalog(db), after);
+  } finally { await before.close(); await db.close(); }
+});
+
+// ------------------------------------------------------------------ equipe padrão
+const TEAM = ["Ana", "Carlos", "Júlia", "Lucas", "Marta", "Rafael", "Sofia"];
+const DEFAULT_TEAM = "supabase/migrations/202612180002_default_team.sql";
+const teamOf = async (db: PGlite, org: string) => (await db.query<{ name: string }>("select name from public.digital_employees where organization_id = $1", [org])).rows.map((row) => row.name).sort((a, b) => a.localeCompare(b, "pt-BR"));
+const createCompany = (db: PGlite, args = "p_context => '{\"difficulties\":\"prazo\"}'") => asUser(db, OUTSIDER, async (tx) =>
+  (await tx.query<{ id: string }>(`select public.create_organization_with_owner(p_name => 'Nova', p_slug => 'nova-' || gen_random_uuid(), p_industry => 'x', p_size => '1-10', ${args}) as id`)).rows[0].id);
+
+test("equipe padrão: empresa nova nasce com todos, cada um com as próprias ferramentas e sem permissão extra", async () => {
+  const { readFileSync } = await import("node:fs");
+  const db = await fresh();
+  try {
+    await db.exec(readFileSync("supabase/seed.sql", "utf8"));
+    const org = await createCompany(db);
+    assert.deepEqual(await teamOf(db, org), TEAM);
+    const levels = (await db.query<{ name: string; seniority: string; status: string; price: string; context: string }>("select name, seniority, status, monthly_price::text as price, configuration #>> '{onboarding_context,difficulties}' as context from public.digital_employees where organization_id = $1", [org])).rows;
+    assert.equal(levels.find((row) => row.name === "Ana")?.seniority, "Especialista");
+    assert.equal(levels.find((row) => row.name === "Marta")?.seniority, "Sênior");
+    assert.ok(levels.every((row) => row.status === "disponivel" && Number(row.price) === 0 && row.context === "prazo"));
+    assert.equal(await count(db, "select 1 from public.employee_tools t join public.digital_employees e on e.id = t.employee_id where e.organization_id = $1 and e.name = 'Marta'", [org]), 1);
+    assert.equal(await count(db, "select 1 from public.employee_permissions where organization_id = $1", [org]), 0, "estar na equipe não concede acesso");
+    assert.equal(await count(db, "select 1 from public.employee_autonomy_policies where organization_id = $1", [org]), 0);
+    // Qualquer funcionário recebe conversa e tarefa, sem passo de contratação.
+    const marta = (await db.query<{ id: string }>("select id from public.digital_employees where organization_id = $1 and name = 'Marta'", [org])).rows[0].id;
+    await openChat(db, OUTSIDER, org, marta);
+    await asUser(db, OUTSIDER, (tx) => tx.query("insert into public.tasks (organization_id, employee_id, title, description, priority, created_by) values ($1,$2,'Revisar notas','Revisar notas do mês','media',$3)", [org, marta, OUTSIDER]));
+    // Versão anterior do app, durante o deploy: a escolha é ignorada.
+    assert.deepEqual(await teamOf(db, await createCompany(db, "p_template_ids => array['10000000-0000-0000-0000-000000000001']::uuid[]")), TEAM);
+  } finally { await db.close(); }
+});
+
+test("equipe padrão: empresa existente recebe só quem falta; conversas, tarefas e ajustes ficam intactos", async () => {
+  const { readFileSync } = await import("node:fs");
+  const db = await fresh({ upTo: "202612180001_afterme_engine.sql" });
+  try {
+    // Catálogo como estava em produção: os cinco modelos antigos, com preço.
+    await db.exec(`insert into public.employee_templates (id,name,role_name,department,description,default_instructions,monthly_price,published)
+      select ('10000000-0000-0000-0000-00000000000' || n)::uuid, name, name, 'x', 'x', 'x', 99, true
+      from (values (1,'Ana'),(2,'Carlos'),(3,'Sofia'),(4,'Júlia'),(5,'Lucas')) t(n, name);
+      insert into public.digital_employees (organization_id, template_id, name, role_name, department, seniority, description, monthly_price, status, configuration)
+      values ('${ORG_A}','10000000-0000-0000-0000-000000000002','Carlão','Compras','Compras','Pleno','x',99,'pausado','{"instructions":"só fornecedor local","onboarding_context":{"difficulties":"caixa"}}');
+      insert into public.employee_permissions (organization_id, employee_id, capability, allowed) values ('${ORG_A}','${EMP_A}','finance.balance.read',false);`);
+    await say(db, MEMBER_A, await openChat(db, MEMBER_A));
+    const tables = ["conversations", "messages", "tasks", "approvals", "employee_permissions"];
+    const snapshot = async () => ({
+      rows: await Promise.all(tables.map(async (table) => (await db.query(`select * from public.${table} order by id`)).rows)),
+      employees: (await db.query("select * from public.digital_employees where id = any($1) or name = 'Carlão' order by id", [[EMP_A, EMP_B]])).rows,
+    });
+    const before = await snapshot();
+
+    await db.exec(readFileSync(DEFAULT_TEAM, "utf8"));
+    assert.deepEqual(await snapshot(), before);
+    assert.deepEqual(await teamOf(db, ORG_A), ["Ana", "Carlão", "Júlia", "Lucas", "Marta", "Rafael", "Sofia"], "renomeado pelo modelo e Ana sem modelo não duplicam");
+    assert.deepEqual(await teamOf(db, ORG_B), TEAM);
+    assert.equal((await db.query<{ value: string }>("select configuration #>> '{onboarding_context,difficulties}' as value from public.digital_employees where organization_id = $1 and name = 'Marta'", [ORG_A])).rows[0].value, "caixa", "novos conhecem o contexto da empresa");
+
+    await db.exec("select public.provision_default_employees(id) from public.organizations");
+    await db.exec(readFileSync(DEFAULT_TEAM, "utf8"));
+    assert.equal(await count(db, "select 1 from public.digital_employees"), 14, "repetir não duplica");
+    for (const user of [OWNER_A, OUTSIDER]) await rejects(() => asUser(db, user, (tx) => tx.query("select public.provision_default_employees($1)", [ORG_A])), /permission denied/);
+  } finally { await db.close(); }
+});
+
+test("rollback da equipe padrão devolve o schema e mantém funcionários e conversas", async () => {
+  const { readFileSync } = await import("node:fs");
+  const before = await createMigratedDatabase({ upTo: "202612180001_afterme_engine.sql" });
+  const db = await fresh({ upTo: "202612180002_default_team.sql" });
+  const schema = async (target: PGlite) => ({
+    columns: (await target.query("select table_name, column_name, column_default from information_schema.columns where table_schema = 'public' order by 1, 2")).rows,
+    fns: (await target.query(`select p.oid::regprocedure::text as sig, replace(pg_get_functiondef(p.oid), E'\\r', '') as def, has_function_privilege('anon', p.oid, 'execute') as anon, has_function_privilege('authenticated', p.oid, 'execute') as authenticated
+      from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname in ('create_organization_with_owner','provision_default_employees') order by 1`)).rows,
+  });
+  try {
+    const after = await schema(db);
+    const people = await count(db, "select 1 from public.digital_employees");
+    await db.exec(readFileSync("supabase/rollback/202612180002_default_team.down.sql", "utf8"));
+    assert.deepEqual(await schema(db), await schema(before));
+    assert.equal(await count(db, "select 1 from public.digital_employees"), people);
+    await db.exec(readFileSync(DEFAULT_TEAM, "utf8"));
+    assert.deepEqual(await schema(db), after);
+  } finally { await before.close(); await db.close(); }
+});
+
+test("arquivos da conversa: só quem pediu lê; navegador não grava, não apaga e não fala com o bucket", async () => {
+  const { readFileSync } = await import("node:fs");
+  const db = await fresh();
+  try {
+    const conversation = await openChat(db, MEMBER_A);
+    const insert = (org: string, storagePath: string) => asUser(db, null, (tx) => tx.query("insert into public.artifacts (id, organization_id, employee_id, conversation_id, created_by, name, kind, size_bytes, storage_path) values (gen_random_uuid(),$1,$2,$3,$4,'r.pdf','pdf',10,$5)", [org, EMP_A, conversation, MEMBER_A, storagePath]), "service_role");
+    await insert(ORG_A, `${ORG_A}/um.pdf`);
+    await rejects(() => insert(ORG_A, `${ORG_B}/outro.pdf`), /artifacts_path_in_organization/);
+    await db.exec("insert into storage.objects (bucket_id, name) values ('artifacts','x')");
+    const seen = (user: string | null, table = "public.artifacts") => asUser(db, user, async (tx) => (await tx.query(`select 1 from ${table}`)).rows.length, user ? "authenticated" : "anon");
+    assert.equal(await seen(MEMBER_A), 1);
+    for (const user of [OWNER_A, OUTSIDER, null]) assert.equal(await seen(user), 0, "nem colega, nem outra empresa, nem anônimo");
+    for (const user of [MEMBER_A, null]) assert.equal(await seen(user, "storage.objects"), 0);
+    await rejects(() => asUser(db, MEMBER_A, (tx) => tx.query("insert into public.artifacts (id, organization_id, created_by, name, kind, size_bytes, storage_path) values (gen_random_uuid(),$1,$2,'x.pdf','pdf',1,$3)", [ORG_A, MEMBER_A, `${ORG_A}/x.pdf`])), /row-level security/);
+    await asUser(db, MEMBER_A, async (tx) => { await tx.query("update public.artifacts set storage_path = $1", [`${ORG_A}/y.pdf`]); await tx.query("delete from public.artifacts"); });
+    assert.equal(await count(db, "select 1 from public.artifacts where storage_path = $1", [`${ORG_A}/um.pdf`]), 1);
+    // Saiu da empresa: perde o acesso aos arquivos que pediu.
+    await db.query("delete from public.organization_members where organization_id = $1 and user_id = $2", [ORG_A, MEMBER_A]);
+    assert.equal(await seen(MEMBER_A), 0);
+    assert.deepEqual((await db.query("select public from storage.buckets where id = 'artifacts'")).rows, [{ public: false }]);
+    await db.exec(readFileSync("supabase/rollback/202612180003_chat_artifacts.down.sql", "utf8"));
+    await db.exec(readFileSync("supabase/migrations/202612180003_chat_artifacts.sql", "utf8"));
   } finally { await db.close(); }
 });

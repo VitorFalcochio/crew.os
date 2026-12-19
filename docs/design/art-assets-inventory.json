@@ -1,0 +1,469 @@
+{
+  "reviewedAt": "2026-12-18",
+  "assets": [
+    {
+      "path": "public/brand/actions/ana-analisando-documentos.webp",
+      "width": 1448,
+      "height": 1086,
+      "format": "webp",
+      "alpha": true,
+      "bytes": 193048
+    },
+    {
+      "path": "public/brand/actions/carlos-comparando-propostas.webp",
+      "width": 1448,
+      "height": 1086,
+      "format": "webp",
+      "alpha": true,
+      "bytes": 200050
+    },
+    {
+      "path": "public/brand/actions/julia-planejando-campanha.webp",
+      "width": 1448,
+      "height": 1086,
+      "format": "webp",
+      "alpha": true,
+      "bytes": 208936
+    },
+    {
+      "path": "public/brand/equipe.webp",
+      "width": 1344,
+      "height": 756,
+      "format": "webp",
+      "alpha": true,
+      "bytes": 148788
+    },
+    {
+      "path": "public/brand/integrations/conta-azul.svg",
+      "width": 698,
+      "height": 100,
+      "format": "svg",
+      "alpha": true,
+      "bytes": 3023
+    },
+    {
+      "path": "public/brand/integrations/gmail.svg",
+      "width": 192,
+      "height": 192,
+      "format": "svg",
+      "alpha": true,
+      "bytes": 1298
+    },
+    {
+      "path": "public/brand/integrations/google-calendar.svg",
+      "width": 192,
+      "height": 192,
+      "format": "svg",
+      "alpha": true,
+      "bytes": 3330
+    },
+    {
+      "path": "public/brand/integrations/google-drive.svg",
+      "width": 192,
+      "height": 192,
+      "format": "svg",
+      "alpha": true,
+      "bytes": 1293
+    },
+    {
+      "path": "public/brand/lucas-bracos-cruzados.webp",
+      "width": 864,
+      "height": 1152,
+      "format": "webp",
+      "alpha": false,
+      "bytes": 56350
+    },
+    {
+      "path": "public/brand/og-afterme.png",
+      "width": 1200,
+      "height": 630,
+      "format": "png",
+      "alpha": true,
+      "bytes": 40517
+    },
+    {
+      "path": "public/brand/scenes/equipe-escritorio-luz-quente.webp",
+      "width": 1672,
+      "height": 941,
+      "format": "webp",
+      "alpha": false,
+      "bytes": 239018
+    },
+    {
+      "path": "public/brand/sofia-tablet.webp",
+      "width": 1024,
+      "height": 1024,
+      "format": "webp",
+      "alpha": false,
+      "bytes": 68520
+    },
+    {
+      "path": "public/characters/ana/avatar.webp",
+      "width": 192,
+      "height": 192,
+      "format": "webp",
+      "alpha": false,
+      "bytes": 4640
+    },
+    {
+      "path": "public/characters/ana/full-body.webp",
+      "width": 720,
+      "height": 960,
+      "format": "webp",
+      "alpha": false,
+      "bytes": 16426
+    },
+    {
+      "path": "public/characters/ana/portrait.webp",
+      "width": 512,
+      "height": 512,
+      "format": "webp",
+      "alpha": false,
+      "bytes": 14030
+    },
+    {
+      "path": "public/characters/ana/waving.webp",
+      "width": 720,
+      "height": 960,
+      "format": "webp",
+      "alpha": false,
+      "bytes": 17396
+    },
+    {
+      "path": "public/characters/carlos/avatar.webp",
+      "width": 192,
+      "height": 192,
+      "format": "webp",
+      "alpha": false,
+      "bytes": 6104
+    },
+    {
+      "path": "public/characters/carlos/full-body.webp",
+      "width": 720,
+      "height": 960,
+      "format": "webp",
+      "alpha": false,
+      "bytes": 28978
+    },
+    {
+      "path": "public/characters/carlos/portrait.webp",
+      "width": 512,
+      "height": 512,
+      "format": "webp",
+      "alpha": false,
+      "bytes": 31734
+    },
+    {
+      "path": "public/characters/julia/avatar.webp",
+      "width": 192,
+      "height": 192,
+      "format": "webp",
+      "alpha": false,
+      "bytes": 8484
+    },
+    {
+      "path": "public/characters/julia/full-body.webp",
+      "width": 720,
+      "height": 960,
+      "format": "webp",
+      "alpha": false,
+      "bytes": 25078
+    },
+    {
+      "path": "public/characters/julia/portrait.webp",
+      "width": 512,
+      "height": 512,
+      "format": "webp",
+      "alpha": false,
+      "bytes": 32706
+    },
+    {
+      "path": "public/characters/lucas/avatar.webp",
+      "width": 192,
+      "height": 192,
+      "format": "webp",
+      "alpha": false,
+      "bytes": 4198
+    },
+    {
+      "path": "public/characters/lucas/full-body.webp",
+      "width": 720,
+      "height": 960,
+      "format": "webp",
+      "alpha": false,
+      "bytes": 19810
+    },
+    {
+      "path": "public/characters/lucas/portrait.webp",
+      "width": 512,
+      "height": 512,
+      "format": "webp",
+      "alpha": false,
+      "bytes": 19960
+    },
+    {
+      "path": "public/characters/marta/avatar.webp",
+      "width": 192,
+      "height": 192,
+      "format": "webp",
+      "alpha": false,
+      "bytes": 8396
+    },
+    {
+      "path": "public/characters/marta/full-body.webp",
+      "width": 720,
+      "height": 960,
+      "format": "webp",
+      "alpha": false,
+      "bytes": 20056
+    },
+    {
+      "path": "public/characters/marta/portrait.webp",
+      "width": 512,
+      "height": 512,
+      "format": "webp",
+      "alpha": false,
+      "bytes": 33390
+    },
+    {
+      "path": "public/characters/sofia/avatar.webp",
+      "width": 192,
+      "height": 192,
+      "format": "webp",
+      "alpha": false,
+      "bytes": 6078
+    },
+    {
+      "path": "public/characters/sofia/full-body.webp",
+      "width": 720,
+      "height": 960,
+      "format": "webp",
+      "alpha": false,
+      "bytes": 20378
+    },
+    {
+      "path": "public/characters/sofia/portrait.webp",
+      "width": 512,
+      "height": 512,
+      "format": "webp",
+      "alpha": false,
+      "bytes": 25484
+    },
+    {
+      "path": "public/crewos-digital-employee-hero.png",
+      "width": 1024,
+      "height": 1536,
+      "format": "png",
+      "alpha": false,
+      "bytes": 1526375
+    },
+    {
+      "path": "public/crewos-humanoide.png",
+      "width": 1024,
+      "height": 1536,
+      "format": "png",
+      "alpha": true,
+      "bytes": 2356976
+    },
+    {
+      "path": "public/crewos-logo.png",
+      "width": 1024,
+      "height": 1024,
+      "format": "png",
+      "alpha": true,
+      "bytes": 1399193
+    },
+    {
+      "path": "public/employees/ana.png",
+      "width": 1254,
+      "height": 1254,
+      "format": "png",
+      "alpha": false,
+      "bytes": 1679357
+    },
+    {
+      "path": "public/employees/carlos.png",
+      "width": 1254,
+      "height": 1254,
+      "format": "png",
+      "alpha": false,
+      "bytes": 1903948
+    },
+    {
+      "path": "public/employees/julia.png",
+      "width": 1254,
+      "height": 1254,
+      "format": "png",
+      "alpha": false,
+      "bytes": 1857961
+    },
+    {
+      "path": "public/employees/lucas.png",
+      "width": 1254,
+      "height": 1254,
+      "format": "png",
+      "alpha": false,
+      "bytes": 1825989
+    },
+    {
+      "path": "public/employees/marta.png",
+      "width": 1254,
+      "height": 1254,
+      "format": "png",
+      "alpha": false,
+      "bytes": 2062609
+    },
+    {
+      "path": "public/employees/rafael.png",
+      "width": 1254,
+      "height": 1254,
+      "format": "png",
+      "alpha": false,
+      "bytes": 2005628
+    },
+    {
+      "path": "public/employees/sofia.png",
+      "width": 1254,
+      "height": 1254,
+      "format": "png",
+      "alpha": false,
+      "bytes": 1742106
+    },
+    {
+      "path": "public/newemployers/Avatar masculino 3D de barba escura-2.png",
+      "width": 1254,
+      "height": 1254,
+      "format": "png",
+      "alpha": false,
+      "bytes": 2059997
+    },
+    {
+      "path": "public/newemployers/family.png",
+      "width": 1344,
+      "height": 756,
+      "format": "png",
+      "alpha": true,
+      "bytes": 951797
+    },
+    {
+      "path": "public/newemployers/Gemini_Generated_Image_0015cfafc79e919e.jpeg",
+      "width": 1024,
+      "height": 1024,
+      "format": "jpeg",
+      "alpha": false,
+      "bytes": 571484
+    },
+    {
+      "path": "public/newemployers/Gemini_Generated_Image_05ebb0bbd13e5e6e.jpeg",
+      "width": 1024,
+      "height": 1024,
+      "format": "jpeg",
+      "alpha": false,
+      "bytes": 553936
+    },
+    {
+      "path": "public/newemployers/Gemini_Generated_Image_06c24b32d10617e8.jpeg",
+      "width": 864,
+      "height": 1152,
+      "format": "jpeg",
+      "alpha": false,
+      "bytes": 327231
+    },
+    {
+      "path": "public/newemployers/Gemini_Generated_Image_1246303ce97764c8.jpeg",
+      "width": 864,
+      "height": 1152,
+      "format": "jpeg",
+      "alpha": false,
+      "bytes": 347216
+    },
+    {
+      "path": "public/newemployers/Gemini_Generated_Image_2871b0e8ee691b63.jpeg",
+      "width": 1024,
+      "height": 1024,
+      "format": "jpeg",
+      "alpha": false,
+      "bytes": 544517
+    },
+    {
+      "path": "public/newemployers/Gemini_Generated_Image_4dd650f9e7630568.jpeg",
+      "width": 864,
+      "height": 1152,
+      "format": "jpeg",
+      "alpha": false,
+      "bytes": 324685
+    },
+    {
+      "path": "public/newemployers/Gemini_Generated_Image_5d9a329471112a33.jpeg",
+      "width": 864,
+      "height": 1152,
+      "format": "jpeg",
+      "alpha": false,
+      "bytes": 446245
+    },
+    {
+      "path": "public/newemployers/Gemini_Generated_Image_60ea4ed23ca4a15e.jpeg",
+      "width": 864,
+      "height": 1152,
+      "format": "jpeg",
+      "alpha": false,
+      "bytes": 535986
+    },
+    {
+      "path": "public/newemployers/Gemini_Generated_Image_679748087e8df1ca (1).jpeg",
+      "width": 864,
+      "height": 1152,
+      "format": "jpeg",
+      "alpha": false,
+      "bytes": 292140
+    },
+    {
+      "path": "public/newemployers/Gemini_Generated_Image_865567dfb35fa8e4.jpeg",
+      "width": 864,
+      "height": 1152,
+      "format": "jpeg",
+      "alpha": false,
+      "bytes": 464842
+    },
+    {
+      "path": "public/newemployers/Gemini_Generated_Image_8eae565dd7ef29d7.jpeg",
+      "width": 1024,
+      "height": 1024,
+      "format": "jpeg",
+      "alpha": false,
+      "bytes": 557930
+    },
+    {
+      "path": "public/newemployers/Gemini_Generated_Image_b854e17fe7bc8018 (1).jpeg",
+      "width": 864,
+      "height": 1152,
+      "format": "jpeg",
+      "alpha": false,
+      "bytes": 444817
+    },
+    {
+      "path": "public/newemployers/Gemini_Generated_Image_f9ca3e8f73c42a81.jpeg",
+      "width": 864,
+      "height": 1152,
+      "format": "jpeg",
+      "alpha": false,
+      "bytes": 473532
+    },
+    {
+      "path": "public/newemployers/Retrato 3D ruivo com coque alto.png",
+      "width": 1254,
+      "height": 1254,
+      "format": "png",
+      "alpha": false,
+      "bytes": 1914359
+    },
+    {
+      "path": "public/newemployers/Senhora 3D com óculos e suéter bordô-1.png",
+      "width": 1254,
+      "height": 1254,
+      "format": "png",
+      "alpha": false,
+      "bytes": 2225875
+    }
+  ]
+}

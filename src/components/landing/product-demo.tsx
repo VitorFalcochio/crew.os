@@ -1,12 +1,13 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ArrowUpDown, Inbox, MessageSquarePlus, RotateCcw } from "lucide-react";
+import { ArrowUpDown, MessageSquarePlus, RotateCcw, UsersRound } from "lucide-react";
 import { AftermeMark } from "@/design-system/components/identity";
 import { Badge } from "@/design-system/components/badge";
 import { CharacterPortrait } from "@/design-system/components/character";
 import { MessageBlocks } from "@/components/conversation/message-blocks";
 import type { MessageBlock } from "@/features/conversation/blocks";
+import "./product-demo.css";
 
 /*
  * Demonstração ILUSTRATIVA da experiência Chat First. Tudo aqui é fictício e roda só no navegador:
@@ -18,7 +19,7 @@ type Scenario = "ask" | "delegate" | "approve";
 
 const SCENARIOS: { id: Scenario; label: string }[] = [
   { id: "ask", label: "Perguntar" },
-  { id: "delegate", label: "Delegar" },
+  { id: "delegate", label: "Pedir uma tarefa" },
   { id: "approve", label: "Aprovar" },
 ];
 
@@ -135,11 +136,14 @@ export function ProductDemo() {
         <Badge tone="warning" variant="outline">Demonstração ilustrativa · dados fictícios</Badge>
       </div>
 
-      <div className="am-lp-demo__window">
+      <div className="am-laptop">
+        <div className="am-laptop__lid">
+          <span className="am-laptop__camera" aria-hidden="true" />
+          <div className="am-lp-demo__window">
         <aside className="am-lp-demo__sidebar" aria-label="Barra lateral da demonstração">
           <div className="am-lp-demo__brand"><AftermeMark size={20} /><span>Afterme</span></div>
           <span className="am-lp-demo__nav"><MessageSquarePlus size={15} aria-hidden="true" /> Nova conversa</span>
-          <span className="am-lp-demo__nav"><Inbox size={15} aria-hidden="true" /> Pendências <em>{decision === "pendente" && scenario === "approve" ? 1 : 0}</em></span>
+          <span className="am-lp-demo__nav"><UsersRound size={15} aria-hidden="true" /> Geral <em>{decision === "pendente" && scenario === "approve" ? 1 : 0}</em></span>
           <p className="am-lp-demo__group">Equipe</p>
           <ul>
             {SIDEBAR.map((member) => (
@@ -158,7 +162,7 @@ export function ProductDemo() {
             <button type="button" className="am-lp-demo__replay" onClick={() => pick(scenario)} aria-label="Reproduzir a demonstração de novo"><RotateCcw size={14} aria-hidden="true" /></button>
           </header>
 
-          <ol className="am-lp-demo__messages" key={`${scenario}-${run}`} aria-live="polite">
+          <ol className="am-lp-demo__messages" key={`${scenario}-${run}`} aria-live="polite" aria-label="Mensagens da demonstração" tabIndex={0}>
             {scenario === "ask" && <>
               <Bubble from="user">Ana, como fica o caixa nas próximas quatro semanas?</Bubble>
               <Bubble from="employee" delay={500}>
@@ -169,7 +173,7 @@ export function ProductDemo() {
             </>}
 
             {scenario === "delegate" && <>
-              <Bubble from="user"><span className="am-lp-demo__intent">Delegar</span>Prepare as cobranças das faturas vencidas.</Bubble>
+              <Bubble from="user">Prepare as cobranças das faturas vencidas.</Bubble>
               <Bubble from="employee" delay={500}>
                 <p>Combinado. Vou preparar e te mostro antes de enviar qualquer coisa.</p>
                 <MessageBlocks blocks={[{
@@ -209,10 +213,13 @@ export function ProductDemo() {
           </ol>
 
           <div className="am-lp-demo__composer" aria-hidden="true">
-            <span>{scenario === "delegate" ? "Descreva a tarefa para a Ana…" : "Mensagem para a Ana…"}</span>
-            <span className="am-lp-demo__pills"><i data-on={scenario !== "delegate" || undefined}>Perguntar</i><i data-on={scenario === "delegate" || undefined}>Delegar</i></span>
+            <span>Mensagem para a Ana…</span>
           </div>
         </section>
+          </div>
+        </div>
+        <div className="am-laptop__base" aria-hidden="true"><span /></div>
+        <div className="am-laptop__shadow" aria-hidden="true" />
       </div>
     </div>
   );

@@ -1,10 +1,11 @@
 "use server";
 
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { DEV_ACCESS_COOKIE, checkDevAccessPassword, devAccessToken, isDevAccessEnabled } from "@/lib/auth/dev-access";
 
 const credentialsSchema = z.object({ email: z.email(), password: z.string().min(8).max(128) });
 const signupSchema = credentialsSchema.extend({ name: z.string().trim().min(2).max(100) });
@@ -20,11 +21,20 @@ export async function login(formData: FormData) {
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword(result.data);
   if (error) redirect(messagePath("/login", "error", "E-mail ou senha incorretos."));
+  (await cookies()).delete("crewos_organization_id");
   redirect(safeNext(formData.get("next"), "/central"));
 }
 
 export async function loginOwnerWithPassword(formData: FormData) {
-  if (!isSupabaseConfigured()) redirect(messagePath("/acesso", "error", "O acesso seguro ainda não foi configurado."));
+  if (!isSupabaseConfigured()) {
+    // Desenvolvimento sem Supabase: senha do .env.local (AFTERME_ACCESS_PASSWORD) + cookie assinado.
+    if (!isDevAccessEnabled()) redirect(messagePath("/acesso", "error", "Defina AFTERME_ACCESS_PASSWORD no .env.local para usar o acesso local."));
+    const password = formData.get("password");
+    if (typeof password !== "string" || !(await checkDevAccessPassword(password))) redirect(messagePath("/acesso", "error", "Senha incorreta."));
+    const store = await cookies();
+    store.set(DEV_ACCESS_COOKIE, await devAccessToken(password), { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 60 * 60 * 24 * 30 });
+    redirect(safeNext(formData.get("next"), "/central"));
+  }
   const ownerEmail = process.env.CREWOS_OWNER_EMAIL?.trim().toLowerCase();
   if (!ownerEmail || !z.email().safeParse(ownerEmail).success) redirect(messagePath("/acesso", "error", "Configure o e-mail proprietário no servidor."));
   const result = ownerPasswordSchema.safeParse(Object.fromEntries(formData));
@@ -32,6 +42,7 @@ export async function loginOwnerWithPassword(formData: FormData) {
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signInWithPassword({ email: ownerEmail, password: result.data.password });
   if (error || !data.user) redirect(messagePath("/acesso", "error", "Senha incorreta."));
+  (await cookies()).delete("crewos_organization_id");
   const { data: membership, error: membershipError } = await supabase.from("organization_members").select("role").eq("user_id", data.user.id).in("role", ["owner", "admin"]).limit(1).maybeSingle();
   if (membershipError || !membership) {
     await supabase.auth.signOut();
@@ -77,6 +88,8 @@ export async function updatePassword(formData: FormData) {
 }
 
 export async function logout() {
+  (await cookies()).delete("crewos_organization_id");
   if (isSupabaseConfigured()) { const supabase = await createClient(); await supabase.auth.signOut(); }
+  else (await cookies()).delete(DEV_ACCESS_COOKIE);
   redirect("/acesso");
 }

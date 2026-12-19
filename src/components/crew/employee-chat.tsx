@@ -4,8 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import { LoaderCircle, Paperclip, Send, X } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import Link from "next/link";
 import { useDemo } from "@/features/demo/demo-provider";
 import { chatSuggestionsFor, useEmployeeChat } from "@/features/conversation/use-employee-chat";
+import { chatHref } from "@/features/shell/navigation";
 import type { Employee } from "@/types/domain";
 
 export function EmployeeChat({ employee }: { employee: Employee }) {
@@ -42,7 +44,7 @@ export function EmployeeChat({ employee }: { employee: Employee }) {
         {messages.map((item) => (
           <div className={`employee-chat-row ${item.from}`} key={item.id}>
             {item.from === "employee" ? <Avatar initials={employee.initials} color={employee.color} size="sm" /> : <span className="employee-chat-user-avatar">{userInitials}</span>}
-            <div><strong>{item.from === "employee" ? employee.name : "Você"}</strong><p>{item.text}</p></div>
+            <div><strong>{item.from === "employee" ? employee.name : "Você"}</strong><p>{item.text || (item.streaming ? "Trabalhando no pedido…" : "")}{item.parts && item.parts.length > 0 && <> <Link href={chatHref(employee)}>Abrir a entrega na conversa</Link></>}</p></div>
           </div>
         ))}
         {replying && <div className="employee-chat-row employee typing"><Avatar initials={employee.initials} color={employee.color} size="sm" /><div><strong>{employee.name}</strong><p><i /><i /><i /></p></div></div>}

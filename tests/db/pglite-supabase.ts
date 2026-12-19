@@ -4,7 +4,7 @@
  *
  * Shim: papéis anon/authenticated/service_role, schema auth com auth.users e auth.uid()
  * lendo request.jwt.claim.sub (como o PostgREST faz), e os grants padrão do Supabase.
- * Limitações: não é o Supabase completo (sem PostgREST, GoTrue, Storage, Realtime);
+ * Limitações: não é o Supabase completo (sem PostgREST, GoTrue, Realtime; do Storage, só as tabelas);
  * a versão do Postgres do PGlite pode diferir da do projeto Supabase.
  */
 import { readdirSync, readFileSync } from "node:fs";
@@ -21,14 +21,21 @@ create role service_role nologin bypassrls;
 create schema auth;
 create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb not null default '{}', created_at timestamptz not null default now());
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+create schema storage;
+create table storage.buckets (id text primary key, name text not null, public boolean default false, file_size_limit bigint, allowed_mime_types text[]);
+create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text references storage.buckets(id), name text);
+alter table storage.objects enable row level security;
+grant usage on schema storage to anon, authenticated, service_role;
+grant all on storage.objects, storage.buckets to anon, authenticated, service_role;
+alter table storage.buckets enable row level security;
 grant usage on schema auth to anon, authenticated, service_role;
 grant execute on function auth.uid() to anon, authenticated, service_role;
 grant usage on schema public to anon, authenticated, service_role;
 `;
 
 const SUPABASE_DEFAULT_GRANTS = `
-grant all on all tables in schema public to anon, authenticated, service_role;
-grant all on all sequences in schema public to anon, authenticated, service_role;
+alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
 `;
 
 export function migrationFiles() {
@@ -38,6 +45,8 @@ export function migrationFiles() {
 export async function createMigratedDatabase(options: { upTo?: string } = {}) {
   const db = await PGlite.create({ extensions: { pgcrypto } });
   await db.exec(SHIM);
+  // Supabase grants apply at creation time. Never undo explicit migration REVOKEs afterwards.
+  await db.exec(SUPABASE_DEFAULT_GRANTS);
   for (const file of migrationFiles()) {
     if (options.upTo && file > options.upTo) break;
     try {
@@ -46,7 +55,6 @@ export async function createMigratedDatabase(options: { upTo?: string } = {}) {
       throw new Error(`Falha ao aplicar ${file}: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
-  await db.exec(SUPABASE_DEFAULT_GRANTS);
   return db;
 }
 

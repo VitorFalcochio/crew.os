@@ -3,15 +3,22 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { JobQueue, type JobRecord } from "@/services/job-queue";
-import { createOpenAIProvider, modelForRoute, selectModelRoute, type ModelRoute } from "@/agents/providers/model-router";
+import { createModelProvider, modelForRoute, selectModelRoute, type ModelRoute } from "@/agents/providers/model-router";
+import { AIProviderError } from "@/agents/providers/errors";
+import { activeProviderKey, isAIConfigured } from "@/agents/providers/provider-registry";
+import type { RunInfo } from "@/agents/core/contracts";
 import { buildBrainPrompt } from "@/agents/brains/brain";
 import { resolveEmployeeBrain } from "@/agents/brains/registry";
 import { createIntegrationRuntime } from "@/integrations/runtime";
 import { SupabaseIntegrationStore } from "@/integrations/persistence/supabase-store";
 import { approvalExecutorFor, NO_EXECUTOR_TASK_STATUS } from "./approval-dispatch";
+import { canOperateOrganization } from "@/lib/auth/roles";
+import { loadEmployee, toolsFor } from "../engine/employee-directory";
+import { runtimeTool } from "../runtime/tool-adapter";
+import type { EngineAccess } from "../engine/access";
 
 const planSchema = z.object({ summary: z.string(), steps: z.array(z.object({ title: z.string(), requiresApproval: z.boolean() })).min(1).max(8) });
-type TaskRow = { id: string; organization_id: string; employee_id: string; title: string; description: string; priority: string; status: string; requires_approval: boolean };
+type TaskRow = { id: string; organization_id: string; employee_id: string; created_by: string; title: string; description: string; priority: string; status: string; requires_approval: boolean; skill_id?: string; skill_version?: string; skill_input?: unknown };
 type EmployeeRow = { id: string; name: string; role_name: string; department: string; status: string; configuration: Record<string, unknown> };
 
 export class ContinuousWorker {
@@ -34,8 +41,12 @@ export class ContinuousWorker {
 
   private async loadTask(job: JobRecord) {
     if (!job.task_id) throw new NonRetryableError("Job sem tarefa associada");
-    const { data: task, error: taskError } = await this.db.from("tasks").select("id,organization_id,employee_id,title,description,priority,status,requires_approval").eq("id", job.task_id).single();
+    const { data: task, error: taskError } = await this.db.from("tasks").select("id,organization_id,employee_id,created_by,title,description,priority,status,requires_approval,skill_id,skill_version,skill_input").eq("id", job.task_id).eq("organization_id", job.organization_id).single();
     if (taskError || !task) throw new NonRetryableError("Tarefa não encontrada");
+    if (job.employee_id && job.employee_id !== task.employee_id) throw new NonRetryableError("Funcionário do job não corresponde à tarefa");
+    const { data: creator, error: creatorError } = await this.db.from("organization_members").select("role").eq("organization_id", job.organization_id).eq("user_id", task.created_by).maybeSingle();
+    if (creatorError) throw creatorError;
+    if (!canOperateOrganization(creator?.role)) throw new NonRetryableError("Solicitante sem autorização para executar tarefas");
     const { data: employee, error: employeeError } = await this.db.from("digital_employees").select("id,name,role_name,department,status,configuration").eq("id", task.employee_id).eq("organization_id", task.organization_id).single();
     if (employeeError || !employee) throw new NonRetryableError("Funcionário da tarefa não encontrado");
     return { task: task as TaskRow, employee: employee as EmployeeRow };
@@ -44,30 +55,43 @@ export class ContinuousWorker {
   private async executeTask(job: JobRecord) {
     const { task, employee } = await this.loadTask(job);
     if (["concluida", "cancelada"].includes(task.status)) { await this.queue.succeed(job.id); return; }
+    if (task.skill_id) {
+      const access: Extract<EngineAccess, { mode: "connected" }> = { mode: "connected", admin: this.db, db: this.db, organizationId: task.organization_id, userId: task.created_by, actor: this.safetyIdentifier(task.organization_id) };
+      const identity = await loadEmployee(access, employee.id);
+      if (!identity?.brain) throw new NonRetryableError("Funcionário sem skill registrada");
+      const tools = await toolsFor(access, { ...identity, brain: identity.brain }, undefined, { rawRuntimeTools: true });
+      const tool = tools.find((item) => item.name === task.skill_id);
+      if (!tool) throw new NonRetryableError("Skill indisponível ou sem permissão");
+      await runtimeTool(access, employee.id, tool, { origin: "worker", task: { id: task.id, organizationId: task.organization_id, employeeId: employee.id, actorId: task.created_by, skillId: task.skill_id, skillVersion: task.skill_version ?? "", input: task.skill_input } }).execute(task.skill_input);
+      await this.queue.succeed(job.id);
+      return;
+    }
     await this.db.from("tasks").update({ status: "planejando", started_at: new Date().toISOString() }).eq("id", task.id);
     await this.db.from("digital_employees").update({ status: "trabalhando" }).eq("id", employee.id);
     await this.activity(task, employee, "task_started", `${employee.name} começou a trabalhar`, task.title);
     const adjustmentNote = typeof job.payload.adjustment_note === "string" ? job.payload.adjustment_note : undefined;
     const plan = await this.createPlan(job, task, employee, adjustmentNote);
     await this.savePlan(task, employee, plan.steps.map((step) => step.title));
-    if (/financeiro/i.test(employee.role_name)) await this.executeFinancialTask(job, task, employee, plan.summary);
+    if (employee.configuration.legacyWorkflow === "financial-collections") await this.executeFinancialTask(job, task, employee, plan.summary);
     else await this.executeGenericTask(job, task, employee, plan);
   }
 
   private async createPlan(job: JobRecord, task: TaskRow, employee: EmployeeRow, adjustmentNote?: string) {
     const fallback = { summary: `Plano operacional de ${employee.name} para ${task.title}.`, steps: [{ title: "Analisar contexto e dados disponíveis", requiresApproval: false }, { title: "Preparar a entrega solicitada", requiresApproval: task.requires_approval }, { title: "Registrar resultado e indicadores", requiresApproval: false }] };
-    if (!process.env.OPENAI_API_KEY) return fallback;
+    if (!isAIConfigured()) return fallback;
     const brain = resolveEmployeeBrain({ brainKey: employee.configuration.brainKey, role: employee.role_name, department: employee.department, name: employee.name });
     const route = selectModelRoute({ priority: task.priority, descriptionLength: task.description.length, employeeRole: employee.role_name, preferredReasoning: brain?.preferredReasoning });
     const runId = crypto.randomUUID();
     const started = Date.now();
-    await this.db.from("provider_runs").insert({ id: runId, organization_id: task.organization_id, job_id: job.id, task_id: task.id, employee_id: employee.id, provider: "openai", model_route: route, status: "running" });
+    let run: RunInfo = {};
+    const consumption = () => ({ input_tokens: run.usage?.input ?? null, output_tokens: run.usage?.output ?? null, provider_request_id: run.providerRequestId ?? null });
+    await this.db.from("provider_runs").insert({ id: runId, organization_id: task.organization_id, job_id: job.id, task_id: task.id, employee_id: employee.id, provider: activeProviderKey(), model_route: route, status: "running" });
     try {
-      const result = await createOpenAIProvider(route).generateStructured({ schema: planSchema, schemaName: "employee_work_plan", system: this.employeePolicy(employee), prompt: `Crie um plano curto e executável para esta delegação. Título: ${task.title}\nDescrição: ${task.description}${adjustmentNote ? `\nAjuste solicitado pelo gestor na aprovação anterior: ${adjustmentNote}` : ""}\nIndique aprovação somente para ações externas, financeiras, destrutivas ou irreversíveis.`, reasoningEffort: route === "complex" ? "medium" : "low", safetyIdentifier: this.safetyIdentifier(task.organization_id) });
-      await this.db.from("provider_runs").update({ status: "succeeded", duration_ms: Date.now() - started, completed_at: new Date().toISOString() }).eq("id", runId);
+      const result = await createModelProvider(route).generateStructured({ onRun: (info) => { run = info; }, schema: planSchema, schemaName: "employee_work_plan", system: this.employeePolicy(employee), prompt: `Crie um plano curto e executável para esta delegação. Título: ${task.title}\nDescrição: ${task.description}${adjustmentNote ? `\nAjuste solicitado pelo gestor na aprovação anterior: ${adjustmentNote}` : ""}\nIndique aprovação somente para ações externas, financeiras, destrutivas ou irreversíveis.`, reasoningEffort: route === "complex" ? "medium" : "low", safetyIdentifier: this.safetyIdentifier(task.organization_id) });
+      await this.db.from("provider_runs").update({ status: "succeeded", ...consumption(), duration_ms: Date.now() - started, completed_at: new Date().toISOString() }).eq("id", runId);
       return result;
     } catch (error) {
-      await this.db.from("provider_runs").update({ status: "failed", duration_ms: Date.now() - started, error_code: error instanceof Error ? error.message.slice(0, 120) : "UNKNOWN", completed_at: new Date().toISOString() }).eq("id", runId);
+      await this.db.from("provider_runs").update({ status: "failed", ...consumption(), duration_ms: Date.now() - started, error_code: error instanceof AIProviderError ? error.code : "UNKNOWN", completed_at: new Date().toISOString() }).eq("id", runId);
       return fallback;
     }
   }

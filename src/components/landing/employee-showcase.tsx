@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { AFTERME_CHARACTERS, characterAsset } from "@/design-system/components/character";
-import { LANDING_EMPLOYEES, STAGE_LABEL, capabilitiesOf, type LandingEmployee } from "@/features/landing/content";
+import { LANDING_EMPLOYEES, STAGE_LABEL, capabilitiesOf, employeeAnchor, type LandingEmployee } from "@/features/landing/content";
 import type { CapabilityStage } from "@/features/crew/capabilities";
 
 /** Estágio mais avançado entre as competências do funcionário (nunca acima do que o catálogo diz). */
@@ -19,23 +19,15 @@ const STAGE_NOTE: Record<CapabilityStage, string> = {
   planned: "Planejado · ainda não disponível",
 };
 
-/**
- * Arte 9:16 do carrossel. Enquanto `showcase.webp` não chega, mostra a arte de corpo inteiro já
- * entregue (recortada na mesma moldura) ou, sem nenhuma arte, a inicial. Em ambos os casos com o
- * aviso de que a imagem do carrossel está em produção.
- */
+/** Galeria de retratos oficiais: cada rosto é a assinatura de uma especialidade. */
 function ShowcaseArt({ employee }: { employee: LandingEmployee }) {
   const showcase = characterAsset(employee.id, "showcase");
-  const fallback = showcase ? undefined : characterAsset(employee.id, "fullBody");
+  const fallback = showcase ? undefined : characterAsset(employee.id, "portrait");
   const src = showcase ?? fallback;
+  if (!src) return null;
   return (
-    <div className="am-lp-showcase__frame" data-placeholder={showcase ? undefined : ""}>
-      {src ? (
-        <Image src={src} alt="" fill sizes="(max-width: 640px) 76vw, (max-width: 1080px) 42vw, 360px" className="am-lp-showcase__image" />
-      ) : (
-        <span className="am-lp-showcase__initial" aria-hidden="true">{employee.name[0]}</span>
-      )}
-      {!showcase && <span className="am-lp-showcase__pending">Imagem do carrossel em produção</span>}
+    <div className="am-lp-showcase__frame">
+      <Image src={src} alt="" fill sizes="(max-width: 640px) 76vw, (max-width: 1080px) 42vw, 360px" className="am-lp-showcase__image" unoptimized />
     </div>
   );
 }
@@ -76,7 +68,7 @@ export function EmployeeShowcase() {
             const stage = leadStage(employee);
             const tone = AFTERME_CHARACTERS[employee.id]?.tone;
             return (
-              <li key={employee.id} className="am-lp-showcase__card" style={tone ? ({ "--am-lp-tone": tone.solid } as React.CSSProperties) : undefined}>
+              <li key={employee.id} id={employeeAnchor(employee.id)} className="am-lp-showcase__card" style={tone ? ({ "--am-lp-tone": tone.solid, "--am-lp-tone-soft": tone.soft, "--am-lp-tone-text": tone.text } as React.CSSProperties) : undefined}>
                 <ShowcaseArt employee={employee} />
                 <div className="am-lp-showcase__text">
                   <h3>{employee.name}</h3>

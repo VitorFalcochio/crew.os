@@ -10,11 +10,12 @@
  */
 import { useId, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { AlertTriangle, ArrowUpRight, Check, FileSpreadsheet, FileText, Mail, PlugZap, RotateCw, Star } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, Check, FileText, PlugZap, RotateCw, Star } from "lucide-react";
 import { Badge, type BadgeTone } from "@/design-system/components/badge";
 import { Button, buttonClassName } from "@/design-system/components/button";
 import { Checkbox, Field, Input, Select, Textarea } from "@/design-system/components/field";
 import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow, type SortDirection } from "@/design-system/components/table";
+import { ArtifactFiles } from "./artifact-files";
 import { MessageBlocks, type MessageBlockActions } from "@/components/conversation/message-blocks";
 import type { MessageBlock } from "@/features/conversation/blocks";
 import type { ActionRef, Block, BlockKind, BlockOf, BlockSource, MessagePart } from "@/features/interactive-ui/contracts";
@@ -290,6 +291,7 @@ function FormView({ block, actions }: { block: BlockOf<"form">; actions: PartAct
       onSubmit={(event) => {
         event.preventDefault();
         const values = Object.fromEntries(new FormData(event.currentTarget).entries());
+        if (block.submit.type === "skill.run") actions.run?.(block.submit, { type: "skill.run", values: Object.fromEntries(Object.entries(values).map(([name, value]) => [name, String(value)])) });
         if (block.submit.type === "task.delegate") actions.run?.(block.submit, { type: "task.delegate", title: String(values.title ?? ""), description: String(values.description ?? ""), priority: (String(values.priority ?? "media")) as "media" }, { values });
       }}
     >
@@ -298,11 +300,11 @@ function FormView({ block, actions }: { block: BlockOf<"form">; actions: PartAct
         const name = field.name; const fieldId = `${formId}-${name}`;
         if (field.type === "checkbox") return <Checkbox key={name} id={fieldId} name={name} label={field.label} defaultChecked={Boolean(field.defaultValue)} />;
         const control = field.type === "textarea"
-          ? <Textarea id={fieldId} name={name} required={field.required} defaultValue={String(field.defaultValue ?? "")} rows={3} />
+          ? <Textarea id={fieldId} name={name} required={field.required} defaultValue={String(field.defaultValue ?? "")} placeholder={field.placeholder} rows={4} />
           : field.type === "select"
             ? <Select id={fieldId} name={name} required={field.required} defaultValue={String(field.defaultValue ?? "")}>{field.options?.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</Select>
-            : <Input id={fieldId} name={name} required={field.required} type={field.type === "date" ? "date" : field.type === "text" ? "text" : "number"} inputMode={field.type === "currency" ? "decimal" : undefined} step={field.type === "currency" ? "0.01" : undefined} defaultValue={field.defaultValue === undefined ? undefined : String(field.defaultValue)} />;
-        return <Field key={name} label={field.label} required={field.required}>{control}</Field>;
+            : <Input id={fieldId} name={name} required={field.required} type={field.type === "date" ? "date" : field.type === "text" ? "text" : "number"} inputMode={field.type === "currency" ? "decimal" : undefined} step={field.type === "currency" ? "0.01" : undefined} placeholder={field.placeholder} defaultValue={field.defaultValue === undefined ? undefined : String(field.defaultValue)} />;
+        return <Field key={name} label={field.label} hint={field.hint} required={field.required} optional={!field.required}>{control}</Field>;
       })}
       <span className="aiui-action">
         <Button type="submit" size="sm" disabled={!actions.run}>{block.submitLabel}</Button>
@@ -320,7 +322,6 @@ const INTEGRATION_STATUS: Record<BlockOf<"integration">["status"], { tone: Badge
   error: { tone: "danger", label: "Erro na conexão" },
   requires_reauth: { tone: "warning", label: "Precisa reconectar" },
 };
-const ARTIFACT_ICON = { spreadsheet: FileSpreadsheet, pdf: FileText, "email-draft": Mail, text: FileText };
 
 /** Tipos v1 inalterados: o mesmo renderizador da produção. */
 const legacy = (block: Block, actions: PartActions) => <MessageBlocks blocks={[block as MessageBlock]} actions={actions} />;
@@ -387,23 +388,16 @@ export const PART_RENDERERS: { [K in BlockKind]: Renderer<K> } = {
     </section>
   ),
 
-  artifact: (block) => (
-    <ul className="aiui-files" aria-label="Arquivos produzidos">
-      {block.files.map((file) => {
-        const Icon = ARTIFACT_ICON[file.kind];
-        return <li key={file.fileId}><Icon size={15} aria-hidden="true" /><Link href={file.href}>{file.name}</Link></li>;
-      })}
-    </ul>
-  ),
+  artifact: (block) => <ArtifactFiles block={block} />,
 
   integration: (block) => {
     const status = INTEGRATION_STATUS[block.status];
-    const attention = block.status !== "connected" && block.status !== "disconnected";
+    const attention = block.status !== "connected";
     return (
       <section className="am-block aiui-integration" data-attention={attention || undefined} aria-label={`${block.label}: ${status.label}`}>
         <header className="am-block__head"><strong><PlugZap size={15} aria-hidden="true" />{block.label}</strong><Badge tone={status.tone}>{status.label}</Badge></header>
         {block.detail && <p className="am-block__body">{block.detail}</p>}
-        {attention && block.reconnectHref && <div className="am-block__actions"><Link className={buttonClassName({ size: "sm" })} href={block.reconnectHref}>Reconectar</Link></div>}
+        {attention && block.reconnectHref && <div className="am-block__actions"><Link className={buttonClassName({ size: "sm" })} href={block.reconnectHref}>{block.status === "disconnected" ? "Conectar" : "Reconectar"}</Link></div>}
       </section>
     );
   },

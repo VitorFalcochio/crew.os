@@ -26,7 +26,8 @@ export type ActionInput =
   | { type: "approval.resolve"; decision: "aprovada" | "recusada" | "ajuste_solicitado"; note?: string }
   | { type: "integration.execute" }
   | { type: "task.delegate"; title: string; description: string; priority: "baixa" | "media" | "alta" | "urgente" }
-  | { type: "approval.request"; reason: string };
+  | { type: "approval.request"; reason: string }
+  | { type: "skill.run"; values: Record<string, string> };
 
 /** Rotas existentes por tipo de ação. Um tipo novo não compila até ganhar a sua. */
 export function resolveAction(ref: ActionRef, input: ActionInput): ActionRequest | { error: string } {
@@ -41,6 +42,10 @@ export function resolveAction(ref: ActionRef, input: ActionInput): ActionRequest
     case "task.delegate": {
       const { title, description, priority } = input as Extract<ActionInput, { type: "task.delegate" }>;
       return { method: "POST", path: "/api/tasks", body: { employeeId: ref.employeeId, title, description, priority, requiresApproval: true }, idempotencyKey: `delegate:${ref.employeeId}:${hash(`${title}\n${description}`)}`, roles: ["owner", "admin", "manager", "member"] };
+    }
+    case "skill.run": {
+      const { values } = input as Extract<ActionInput, { type: "skill.run" }>;
+      return { method: "POST", path: `/api/employees/${encodeURIComponent(ref.employeeId)}/chat`, body: { skill: { id: ref.skillId, values } }, idempotencyKey: `skill:${ref.skillId}:${hash(JSON.stringify(values))}`, roles: ["owner", "admin", "manager", "member"] };
     }
     case "approval.request":
       // Ainda não existe rota para o usuário pedir aprovação a partir de uma escolha (comparação):

@@ -1,12 +1,17 @@
 "use client";
+import { documentReviewSchema, documentApprovalSchema, type DocumentReview } from "@/features/documents/contracts";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import type { ChatApproval } from "@/agents/engine/contracts";
+import { Fragment, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { initialDemoState } from "./services/seed";
 import { adaptBootstrap, type BootstrapPayload } from "./services/backend-adapter";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
-import { clearLocalMvp, clearLocalSession, hasLocalSession, readLocalAccount, readLocalWorkspace, writeLocalState, writeLocalWorkspace } from "@/features/local/local-workspace";
+import { clearLocalMvp, clearLocalSession, ensureLocalDevWorkspace, hasLocalSession, readLocalAccount, readLocalWorkspace, writeLocalState, writeLocalWorkspace } from "@/features/local/local-workspace";
+import { logout } from "@/features/auth/actions";
+import { beginChatSession, clearChatCache, isChatSessionCurrent, CHAT_CHANGE_EVENT, type ChatPrincipal, type ChatSession } from "@/features/conversation/chat-cache";
+import { canOperateOrganization } from "@/lib/auth/roles";
 import { analyzeLocalReceivables } from "@/features/local/local-finance";
 import { organizeFinancialDocuments } from "@/features/finance/financial-operations";
 import type { ParsedFinancialDocument } from "@/features/finance/document-intelligence";
@@ -16,24 +21,26 @@ interface DelegateInput { employeeId: string; title: string; description: string
 interface ProcurementRequestInput { title: string; category: string; quantity: number; budget: number; neededBy: string; project: string; notes: string; supplierIds: string[] }
 interface Account { name: string; organization: string; industry?: string; email?: string; role: string }
 interface DemoContextValue extends DemoState {
+  chatSession: ChatSession | null;
   account: Account;
   /** true depois que os dados reais (backend ou workspace local) foram carregados; antes disso o estado é o seed de exemplo. */
   ready: boolean;
   backendEnabled: boolean;
   delegateTask: (input: DelegateInput) => Task;
   resolveApproval: (id: string, resolution: Approval["status"]) => void;
+  /** Pedido de autorização criado pelo servidor durante a conversa (modo local). */
+  registerChatApproval: (request: ChatApproval) => void;
   saveCollectionDraft: (actionId: string, input: { subject: string; body: string }) => Promise<void>;
   approveCollection: (actionId: string) => Promise<void>;
   rejectCollection: (actionId: string) => Promise<void>;
   retryCollection: (actionId: string) => Promise<void>;
   reconcileCollectionAction: (action: CollectionEmailAction) => void;
   toggleIntegration: (id: string) => void;
-  hireEmployee: (id: string) => boolean;
   setEmployeeStatus: (id: string, status: EmployeeStatus) => void;
   updateOrganization: (input: { name: string; industry: string }) => Promise<void>;
   importFinancialAccounts: (accounts: Array<Omit<FinancialAccount, "id" | "createdAt">>) => number;
   runAnaAnalysis: () => boolean;
-  processFinancialDocuments: (files: File[]) => Promise<{ processed: number; duplicates: number; reviews: number }>;
+  processFinancialDocuments: (files: File[], employeeId?: string) => Promise<{ processed: number; duplicates: number; reviews: number; documents?: DocumentReview[] }>;
   confirmFinancialDocument: (id: string, input: { direction: FinancialDirection; counterparty: string; amount: number; dueDate: string; category: string }) => boolean;
   createFinancialHandoff: (input: { toDepartment: "Comercial" | "Compras" | "Atendimento"; title: string; context: string }) => void;
   setFinancialBudget: (category: string, limit: number) => void;
@@ -65,22 +72,64 @@ const DemoContext = createContext<DemoContextValue | null>(null);
 const hasBackend = isSupabaseConfigured();
 const initialAccount: Account = { name: "Vitor Almeida", organization: "Construtora Alpha", role: "owner" };
 
-export function DemoProvider({ children }: { children: React.ReactNode }) {
+export function DemoProvider({ children, principal }: { children: React.ReactNode; principal?: ChatPrincipal }) {
   const router = useRouter();
   const [state, setState] = useState<DemoState>(initialDemoState);
   const [account, setAccount] = useState<Account>(initialAccount);
   const [ready, setReady] = useState(false);
   const hydrated = useRef(false);
+  const [chatSession, setChatSession] = useState<ChatSession | null>(null);
+  const sessionRef = useRef<ChatSession | null>(null);
+  const bootstrapSequence = useRef(0);
+  const backendInitialized = useRef(false);
 
   const refreshBackend = useCallback(async () => {
+    if (backendInitialized.current && !isChatSessionCurrent(sessionRef.current)) return;
+    const sequence = ++bootstrapSequence.current;
     const response = await fetch("/api/bootstrap", { cache: "no-store" });
-    if (response.status === 403) { router.replace("/onboarding"); return; }
+    if (sequence !== bootstrapSequence.current) return;
+    if (response.status === 401 || response.status === 403) {
+      clearChatCache(); setReady(false);
+      router.replace(response.status === 401 ? "/acesso" : "/onboarding"); return;
+    }
     if (!response.ok) throw new Error("Não foi possível sincronizar os dados da empresa");
     const payload = await response.json() as BootstrapPayload;
+    if (sequence !== bootstrapSequence.current) return;
+    if (!principal || principal.userId !== payload.account.userId || principal.organizationId !== payload.account.organization.id) {
+      clearChatCache();
+      setReady(false);
+      router.refresh();
+      return;
+    }
+    const session = beginChatSession(principal);
+    sessionRef.current = session;
+    backendInitialized.current = true;
+    setChatSession((current) => current?.epoch === session.epoch && current.scope === session.scope ? current : session);
     setState(adaptBootstrap(payload));
     setAccount({ name: payload.account.name, organization: payload.account.organization.name, industry: payload.account.organization.industry ?? undefined, email: payload.account.email, role: payload.account.role });
     setReady(true);
-  }, [router]);
+  }, [router, principal]);
+
+  useEffect(() => {
+    const invalidate = () => {
+      if (!sessionRef.current) { bootstrapSequence.current += 1; return; }
+      if (isChatSessionCurrent(sessionRef.current)) return;
+      bootstrapSequence.current += 1;
+      sessionRef.current = null;
+      hydrated.current = false;
+      setChatSession(null);
+      setReady(false);
+      setState(initialDemoState);
+      setAccount(initialAccount);
+    };
+    window.addEventListener(CHAT_CHANGE_EVENT, invalidate);
+    window.addEventListener("storage", invalidate);
+    return () => {
+      bootstrapSequence.current += 1;
+      window.removeEventListener(CHAT_CHANGE_EVENT, invalidate);
+      window.removeEventListener("storage", invalidate);
+    };
+  }, []);
 
   useEffect(() => {
     const timeout = window.setTimeout(() => {
@@ -88,21 +137,23 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
         void refreshBackend().catch(() => toast.error("Falha ao sincronizar", { description: "Verifique a conexão e tente novamente." }));
         return;
       }
-      if (!hasLocalSession()) {
-        router.replace(readLocalAccount() ? "/login" : "/cadastro");
-        return;
-      }
-      const workspace = readLocalWorkspace();
+      const workspace = hasLocalSession() ? readLocalWorkspace() : null;
       if (!workspace) {
-        router.replace("/onboarding");
+        // Modo de testes: o /acesso já validou a senha; cria conta e empresa locais e recarrega uma vez.
+        void ensureLocalDevWorkspace()
+          .then(() => window.location.reload())
+          .catch(() => router.replace(readLocalAccount() ? "/login" : "/cadastro"));
         return;
       }
+      const session = beginChatSession({ mode: "local", userId: workspace.account.email, organizationId: workspace.createdAt });
+      sessionRef.current = session;
+      setChatSession(session);
       setState(workspace.state);
       setAccount({ name: workspace.account.name, email: workspace.account.email, organization: workspace.company.name, industry: workspace.company.industry, role: "owner" });
       hydrated.current = true;
       setReady(true);
       void fetch("/api/integrations/google/status", { cache: "no-store" }).then(async (response) => response.ok ? response.json() as Promise<{ connected: boolean; requiresReauth?: boolean; connection?: { capabilities?: string[]; updatedAt?: string } }> : undefined).then((google) => {
-        if (!google) return;
+        if (!google || !isChatSessionCurrent(session)) return;
         setState((current) => {
           const withoutLegacyCalendar = current.integrations.filter((item) => item.id !== "calendar");
           const hasWorkspace = withoutLegacyCalendar.some((item) => item.provider === "google-workspace" || item.id === "google-workspace");
@@ -128,19 +179,20 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => { if (!hasBackend && hydrated.current) writeLocalState(state); }, [state]);
 
   const delegateTask = useCallback((input: DelegateInput) => {
+    if (!isChatSessionCurrent(chatSession) || !canOperateOrganization(account.role)) throw new Error("Seu perfil não pode criar tarefas nesta sessão");
     const task: Task = { id: crypto.randomUUID(), ...input, status: "planejando", dueAt: "Sem prazo", createdAt: "Agora" };
     const activity: Activity = { id: crypto.randomUUID(), employeeId: input.employeeId, taskId: task.id, title: "Nova delegação recebida", description: input.title, type: "tarefa", createdAt: "Agora" };
     setState((current) => ({ ...current, tasks: [task, ...current.tasks], activities: [activity, ...current.activities], employees: current.employees.map((employee) => employee.id === input.employeeId ? { ...employee, status: "trabalhando", currentTask: input.title } : employee) }));
     if (hasBackend) void fetch("/api/tasks", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...input, priority: input.priority === "média" ? "media" : input.priority, dueAt: null }) }).then(async (response) => { if (!response.ok) throw new Error((await response.json()).error); await refreshBackend(); }).catch((error: Error) => { setState((current) => ({ ...current, tasks: current.tasks.filter((item) => item.id !== task.id), activities: current.activities.filter((item) => item.taskId !== task.id) })); toast.error("A delegação não foi salva", { description: error.message }); });
-    toast.success("Tarefa delegada", { description: "O funcionário já começou a montar o plano de trabalho." });
+    toast.success("Tarefa delegada", { description: "Ela entrou na fila e aparece na conversa." });
     return task;
-  }, [refreshBackend]);
+  }, [refreshBackend, chatSession, account.role]);
 
   const resolveApproval = useCallback((id: string, resolution: Approval["status"]) => {
     const previous = state;
     const selected = state.approvals.find((item) => item.id === id);
     if (selected?.externalActionId) {
-      toast.info("Revise a cobrança antes de decidir", { description: "Ações externas são aprovadas somente na tela de Aprovações." });
+      toast.info("Revise a cobrança antes de decidir", { description: "Abra a revisão do e-mail na conversa para aprovar o envio." });
       return;
     }
     if (hasBackend) {
@@ -162,6 +214,20 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     });
     toast.success(resolution === "aprovada" ? "Ação aprovada" : resolution === "recusada" ? "Ação recusada" : "Ajuste solicitado");
   }, [refreshBackend, state]);
+
+  const registerChatApproval = useCallback(({ task, approval }: ChatApproval) => {
+    setState((current) => {
+      // O mesmo rascunho pode voltar em outro pedido: não vira uma segunda decisão.
+      if (current.approvals.some((item) => item.id === approval.id)) return current;
+      const known = current.tasks.some((item) => item.id === task.id);
+      const created: Task = { ...task, employeeId: approval.employeeId, priority: "média", status: "aguardando aprovação", dueAt: "Sem prazo", requiresApproval: true, createdAt: "Agora" };
+      const activity: Activity = { id: crypto.randomUUID(), employeeId: approval.employeeId, taskId: task.id, title: "Autorização solicitada", description: approval.title, type: "aprovação", createdAt: "Agora" };
+      return {
+        ...current, approvals: [approval, ...current.approvals], tasks: known ? current.tasks : [created, ...current.tasks], activities: [activity, ...current.activities],
+        employees: current.employees.map((employee) => employee.id === approval.employeeId ? { ...employee, status: "aguardando aprovação", currentTask: approval.title } : employee),
+      };
+    });
+  }, []);
 
   const toggleIntegration = useCallback((id: string) => {
     const selectedIntegration = state.integrations.find((item) => item.id === id);
@@ -193,22 +259,6 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     setState((current) => ({ ...current, integrations: current.integrations.map((item) => { if (item.id !== id) return item; connected = !item.connected; name = item.name; return { ...item, connected }; }) }));
     toast.success(connected ? `${name} conectada` : `${name} desconectada`);
   }, [refreshBackend, router, state.integrations]);
-  const hireEmployee = useCallback((id: string) => {
-    const employee = state.employees.find((item) => item.id === id);
-    if (!employee || employee.hired) return false;
-    const hiredCount = state.employees.filter((item) => item.hired).length;
-    if (hiredCount >= 6) {
-      toast.warning("Limite de funcionários atingido", {
-        description: "Seu plano permite até 6 funcionários digitais. Ajuste o plano ou remova um integrante antes de contratar outro.",
-        duration: 6500,
-      });
-      return false;
-    }
-    setState((current) => ({ ...current, employees: current.employees.map((item) => item.id === id ? { ...item, hired: true, status: "configurando", currentTask: "Preparando espaço de trabalho" } : item) }));
-    toast.success(`${employee.name} foi adicionado à equipe`);
-    return true;
-  }, [state.employees]);
-
   const setEmployeeStatus = useCallback((id: string, status: EmployeeStatus) => {
     const previous = state;
     setState((current) => ({ ...current, employees: current.employees.map((employee) => employee.id === id ? { ...employee, status, currentTask: status === "pausado" ? "Execuções pausadas pelo gestor" : employee.currentTask } : employee) }));
@@ -289,7 +339,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
 
   const runAnaAnalysis = useCallback(() => {
     if (hasBackend) return false;
-    const ana = state.employees.find((employee) => employee.id === "ana" && employee.hired);
+    const ana = state.employees.find((employee) => employee.id === "ana");
     if (!ana) { toast.error("Ana não está na equipe"); return false; }
     if (state.tasks.some((task) => task.employeeId === "ana" && ["planejando", "executando", "aguardando aprovação"].includes(task.status))) { toast.error("Ana já possui uma análise em andamento"); return false; }
     const receivables = state.financialAccounts.filter((account) => (account.direction ?? "receivable") === "receivable" && account.status !== "cancelled");
@@ -341,39 +391,53 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     return true;
   }, [account.organization, state]);
 
-  const processFinancialDocuments = useCallback(async (files: File[]) => {
-    if (hasBackend) throw new Error("O upload local está disponível apenas no MVP sem Supabase");
+  const processFinancialDocuments = useCallback(async (files: File[], employeeId?: string) => {
+    if (!isChatSessionCurrent(chatSession)) throw new Error("Sessão alterada. Entre novamente.");
+    if (hasBackend && !employeeId) throw new Error("Envie o documento na conversa com a Ana.");
     const formData = new FormData();
-    files.forEach((file) => formData.append("files", file));
-    const response = await fetch("/api/financial/documents", { method: "POST", body: formData });
-    const payload = await response.json() as { documents?: ParsedFinancialDocument[]; error?: string };
-    if (!response.ok || !payload.documents) throw new Error(payload.error ?? "Não foi possível processar os documentos");
-    let summary = { processed: 0, duplicates: 0, reviews: 0 };
-    setState((current) => {
-      const organized = organizeFinancialDocuments({ parsed: payload.documents!, documents: current.financialDocuments, entries: current.financialEntries, now: new Date().toISOString(), createId: () => crypto.randomUUID() });
-      summary = { processed: organized.createdDocuments.filter((document) => document.status === "processed").length, duplicates: organized.duplicates, reviews: organized.reviews };
-      return { ...current, financialDocuments: organized.documents, financialEntries: organized.entries, anaAuditEvents: [organized.audit, ...current.anaAuditEvents], activities: [{ id: crypto.randomUUID(), employeeId: "ana", title: "Documentos financeiros organizados", description: `${payload.documents!.length} arquivo(s): ${summary.processed} processado(s), ${summary.duplicates} duplicidade(s) e ${summary.reviews} para revisão.`, type: "ferramenta", createdAt: "Agora" }, ...current.activities] };
+    files.forEach(file => formData.append("files", file));
+    if (employeeId) formData.append("employeeId", employeeId);
+    const response = await fetch(employeeId ? "/api/documents" : "/api/financial/documents", { method: "POST", body: formData });
+    let payload = await response.json();
+    if (response.status === 202 && payload.taskId) {
+      for (let i=0;i<100;i++) {
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        if (!isChatSessionCurrent(chatSession)) throw new Error("Sessão alterada.");
+        const polled = await fetch(`/api/documents/${payload.taskId}`, { cache: "no-store" });
+        const result = await polled.json();
+        if (!polled.ok) throw new Error(result.error ?? "Falha na leitura.");
+        if (result.status === "ready") { payload = { documents: [result.document] }; break; }
+      }
+    }
+    if (!isChatSessionCurrent(chatSession)) throw new Error("Sessão alterada.");
+    if (!response.ok || !payload.documents) throw new Error(typeof payload.error === "string" ? payload.error : "Não foi possível ler o documento.");
+    const documents: DocumentReview[] | undefined = employeeId ? payload.documents.map((item: unknown) => documentReviewSchema.parse(item)) : undefined;
+    const parsed: ParsedFinancialDocument[] = documents ? documents.map(doc => ({ sourceId: doc.documentId, fileName: doc.fileName, mimeType: doc.method.startsWith("pdf") ? "application/pdf" : "image/png", size: doc.original.size, hash: doc.hash, type: doc.type === "boleto" ? "boleto" : "other", direction: "payable", confidence: .5, counterparty: doc.fields.beneficiary ?? undefined, amount: doc.fields.amount ?? undefined, dueDate: doc.fields.dueDate ?? undefined, documentNumber: doc.fields.documentNumber ?? undefined, barcode: doc.fields.digitLine ?? undefined, category: "Não categorizado", notes: doc.warnings, extractionMethod: doc.method })) : payload.documents;
+    const summary = organizeFinancialDocuments({ parsed, documents: state.financialDocuments, entries: state.financialEntries, now: new Date().toISOString(), createId: () => crypto.randomUUID() });
+    if (!hasBackend) setState(current => {
+      const organized = organizeFinancialDocuments({ parsed, documents: current.financialDocuments, entries: current.financialEntries, now: new Date().toISOString(), createId: () => crypto.randomUUID() });
+      return { ...current, financialDocuments: organized.documents, financialEntries: organized.entries, anaAuditEvents: [organized.audit, ...current.anaAuditEvents] };
     });
-    toast.success("Ana terminou de organizar os documentos", { description: `${files.length} arquivo(s) analisado(s) sem armazenamento dos arquivos originais.` });
-    return summary;
-  }, []);
+    return { processed: 0, duplicates: summary.duplicates, reviews: summary.reviews, documents };
+  }, [chatSession, state.financialDocuments, state.financialEntries]);
 
   const confirmFinancialDocument = useCallback((id: string, input: { direction: FinancialDirection; counterparty: string; amount: number; dueDate: string; category: string }) => {
-    if (input.direction === "neutral" || !input.counterparty.trim() || input.amount <= 0 || !input.dueDate) return false;
-    let confirmed = false;
+    if (hasBackend || !isChatSessionCurrent(chatSession) || input.direction === "neutral" || !documentApprovalSchema.safeParse({ beneficiary: input.counterparty, amount: input.amount, dueDate: input.dueDate, category: input.category }).success) return false;
+    const source = state.financialDocuments.find(item => item.id === id);
+    if (!source || source.status === "duplicate") return false;
     setState((current) => {
       const document = current.financialDocuments.find((item) => item.id === id);
       if (!document || document.status === "duplicate") return current;
-      confirmed = true;
       const exists = current.financialEntries.some((entry) => entry.sourceDocumentIds.includes(id));
+      if (exists) return current;
       const updatedDocument: FinancialDocument = { ...document, ...input, counterparty: input.counterparty.trim(), status: "processed", confidence: 1, notes: [] };
       const direction = input.direction === "payable" ? "payable" as const : "receivable" as const;
       const entry = exists ? null : { id: crypto.randomUUID(), direction, counterparty: input.counterparty.trim(), description: `${document.type === "invoice" ? "Nota fiscal" : document.type === "boleto" ? "Boleto" : "Documento"}${document.documentNumber ? ` ${document.documentNumber}` : ""}`, amount: input.amount, paidAmount: 0, dueDate: input.dueDate, status: input.dueDate < new Date().toISOString().slice(0, 10) ? "overdue" as const : "open" as const, category: input.category, sourceDocumentIds: [id], createdAt: new Date().toISOString() };
       return { ...current, financialDocuments: current.financialDocuments.map((item) => item.id === id ? updatedDocument : item), financialEntries: entry ? [entry, ...current.financialEntries] : current.financialEntries, anaAuditEvents: [{ id: crypto.randomUUID(), action: "Documento confirmado pelo gestor", reason: `${document.fileName} foi revisado e liberado para a operação financeira.`, dataUsed: [document.fileName, input.counterparty, input.category], autonomy: "aprovar", createdAt: new Date().toISOString() }, ...current.anaAuditEvents] };
     });
-    if (confirmed) toast.success("Documento confirmado");
-    return confirmed;
-  }, []);
+    toast.success("Documento confirmado");
+    return true;
+  }, [chatSession, state.financialDocuments]);
 
   const createFinancialHandoff = useCallback((input: { toDepartment: "Comercial" | "Compras" | "Atendimento"; title: string; context: string }) => {
     setState((current) => ({ ...current, financialHandoffs: [{ id: crypto.randomUUID(), fromEmployeeId: "ana", ...input, status: "created", createdAt: new Date().toISOString() }, ...current.financialHandoffs], anaAuditEvents: [{ id: crypto.randomUUID(), action: `Handoff para ${input.toDepartment}`, reason: input.context, dataUsed: [input.title], autonomy: "aprovar", createdAt: new Date().toISOString() }, ...current.anaAuditEvents], activities: [{ id: crypto.randomUUID(), employeeId: "ana", title: input.title, description: `Ana encaminhou o contexto ao setor ${input.toDepartment}.`, type: "colaboração", createdAt: "Agora" }, ...current.activities] }));
@@ -517,15 +581,18 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
   const prepareSupportReply = useCallback(async (id: string) => { const item = state.supportCases.find((candidate) => candidate.id === id); return item ? prepareEmployeeEmail("support_reply", item) : false; }, [prepareEmployeeEmail, state.supportCases]);
   const prepareSalesFollowup = useCallback(async (id: string) => { const item = state.salesLeads.find((candidate) => candidate.id === id); return item ? prepareEmployeeEmail("sales_followup", item) : false; }, [prepareEmployeeEmail, state.salesLeads]);
 
+  // Sem Supabase: sair apaga a sessão local e o cookie do /acesso (a action redireciona para /acesso).
   const logoutLocal = useCallback(() => {
+    clearChatCache();
     clearLocalSession();
-    router.replace("/login");
-  }, [router]);
+    void logout();
+  }, []);
 
+  // Recomeçar do zero: apaga os dados locais; ao recarregar, uma empresa padrão nova é criada.
   const resetLocalMvp = useCallback(() => {
     clearLocalMvp();
-    router.replace("/cadastro");
-  }, [router]);
+    window.location.assign("/central");
+  }, []);
 
   const updateOrganization = useCallback(async (input: { name: string; industry: string }) => {
     const previous = account;
@@ -540,8 +607,8 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     }
   }, [account, refreshBackend]);
 
-  const value = useMemo(() => ({ ...state, account, ready, backendEnabled: hasBackend, delegateTask, resolveApproval, saveCollectionDraft, approveCollection, rejectCollection, retryCollection, reconcileCollectionAction: syncCollectionAction, toggleIntegration, hireEmployee, setEmployeeStatus, updateOrganization, importFinancialAccounts, runAnaAnalysis, processFinancialDocuments, confirmFinancialDocument, createFinancialHandoff, setFinancialBudget, createProcurementRequest, addSupplier, importSuppliers, requestSupplierQuotes, saveSupplierQuoteRequestDraft, approveSupplierQuoteRequest, rejectSupplierQuoteRequest, retrySupplierQuoteRequest, reconcileSupplierQuoteRequest: syncSupplierQuoteRequest, addSupportCase, prepareSupportReply, addSalesLead, importSalesLeads, updateSalesLeadStage, prepareSalesFollowup, saveAgentOutboundDraft, approveAgentOutbound, rejectAgentOutbound, retryAgentOutbound, reconcileAgentOutbound: syncAgentOutbound, logoutLocal, resetLocalMvp }), [state, account, ready, delegateTask, resolveApproval, saveCollectionDraft, approveCollection, rejectCollection, retryCollection, syncCollectionAction, toggleIntegration, hireEmployee, setEmployeeStatus, updateOrganization, importFinancialAccounts, runAnaAnalysis, processFinancialDocuments, confirmFinancialDocument, createFinancialHandoff, setFinancialBudget, createProcurementRequest, addSupplier, importSuppliers, requestSupplierQuotes, saveSupplierQuoteRequestDraft, approveSupplierQuoteRequest, rejectSupplierQuoteRequest, retrySupplierQuoteRequest, syncSupplierQuoteRequest, addSupportCase, prepareSupportReply, addSalesLead, importSalesLeads, updateSalesLeadStage, prepareSalesFollowup, saveAgentOutboundDraft, approveAgentOutbound, rejectAgentOutbound, retryAgentOutbound, syncAgentOutbound, logoutLocal, resetLocalMvp]);
-  return <DemoContext.Provider value={value}>{children}</DemoContext.Provider>;
+  const value = useMemo(() => ({ ...state, account, ready, chatSession, backendEnabled: hasBackend, delegateTask, resolveApproval, registerChatApproval, saveCollectionDraft, approveCollection, rejectCollection, retryCollection, reconcileCollectionAction: syncCollectionAction, toggleIntegration, setEmployeeStatus, updateOrganization, importFinancialAccounts, runAnaAnalysis, processFinancialDocuments, confirmFinancialDocument, createFinancialHandoff, setFinancialBudget, createProcurementRequest, addSupplier, importSuppliers, requestSupplierQuotes, saveSupplierQuoteRequestDraft, approveSupplierQuoteRequest, rejectSupplierQuoteRequest, retrySupplierQuoteRequest, reconcileSupplierQuoteRequest: syncSupplierQuoteRequest, addSupportCase, prepareSupportReply, addSalesLead, importSalesLeads, updateSalesLeadStage, prepareSalesFollowup, saveAgentOutboundDraft, approveAgentOutbound, rejectAgentOutbound, retryAgentOutbound, reconcileAgentOutbound: syncAgentOutbound, logoutLocal, resetLocalMvp }), [state, account, ready, chatSession, delegateTask, resolveApproval, registerChatApproval, saveCollectionDraft, approveCollection, rejectCollection, retryCollection, syncCollectionAction, toggleIntegration, setEmployeeStatus, updateOrganization, importFinancialAccounts, runAnaAnalysis, processFinancialDocuments, confirmFinancialDocument, createFinancialHandoff, setFinancialBudget, createProcurementRequest, addSupplier, importSuppliers, requestSupplierQuotes, saveSupplierQuoteRequestDraft, approveSupplierQuoteRequest, rejectSupplierQuoteRequest, retrySupplierQuoteRequest, syncSupplierQuoteRequest, addSupportCase, prepareSupportReply, addSalesLead, importSalesLeads, updateSalesLeadStage, prepareSalesFollowup, saveAgentOutboundDraft, approveAgentOutbound, rejectAgentOutbound, retryAgentOutbound, syncAgentOutbound, logoutLocal, resetLocalMvp]);
+  return <DemoContext.Provider value={value}><Fragment key={chatSession?.epoch ?? 'loading'}>{children}</Fragment></DemoContext.Provider>;
 }
 
 export function useDemo() { const context = useContext(DemoContext); if (!context) throw new Error("useDemo deve ser usado dentro de DemoProvider"); return context; }

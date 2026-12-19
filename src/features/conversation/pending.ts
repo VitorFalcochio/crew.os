@@ -1,5 +1,5 @@
 /**
- * Central de pendências (etapa C): o que depende do gestor, de todas as conversas.
+ * Pendências: o que depende do gestor. Aparece na conversa (components/conversation/chat-work.tsx).
  * Só estados reais: aprovações pendentes (e e-mails externos já aprovados que falharam ou estão
  * sendo enviados), tarefas com falha e integrações que pedem ação.
  * Função pura, testada em tests/chat-first.test.tsx.

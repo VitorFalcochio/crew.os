@@ -48,6 +48,13 @@ function assertLocalMode() {
   if (process.env.NODE_ENV === "production") throw new Error("Cobranças locais são bloqueadas em produção");
 }
 
+/** Cobranças ainda sem desfecho: aguardando decisão, enviando ou com falha de envio. */
+export async function pendingLocalCollections(): Promise<CollectionEmailAction[]> {
+  assertLocalMode();
+  await queue;
+  return (await readStore()).actions.filter((action) => ["awaiting_approval", "sending", "failed"].includes(action.status));
+}
+
 export async function prepareLocalCollectionActions(input: { taskId: string; companyName: string; accounts: PrepareCollectionAccount[] }) {
   assertLocalMode();
   if (!/^[A-Za-z0-9_-]{4,200}$/.test(input.taskId)) throw new Error("Identificador de tarefa inválido");

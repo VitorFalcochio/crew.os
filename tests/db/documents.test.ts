@@ -1,0 +1,58 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { asUser, createMigratedDatabase } from "./pglite-supabase";
+
+const A="aaaaaaaa-1111-4111-8111-111111111111", B="bbbbbbbb-1111-4111-8111-111111111111", U="aaaaaaaa-2222-4222-8222-222222222222", V="bbbbbbbb-2222-4222-8222-222222222222", E="aaaaaaaa-3333-4333-8333-333333333333", T="aaaaaaaa-4444-4444-8444-444444444444", F="aaaaaaaa-5555-4555-8555-555555555555";
+test("documentos SQL: acesso privado, tenants, viewer, saída válida e aprovação humana idempotente",async()=>{
+  const db=await createMigratedDatabase();
+  try{
+    await db.exec(`insert into auth.users(id,email) values('${U}','docs-a@test.local'),('${V}','docs-b@test.local');
+    insert into organizations(id,name,slug,owner_id) values('${A}','A','docs-a','${U}'),('${B}','B','docs-b','${V}');
+    insert into organization_members(organization_id,user_id,role) values('${A}','${U}','owner'),('${B}','${V}','owner');
+    insert into digital_employees(id,organization_id,name,role_name,department,seniority,description,monthly_price,configuration) values('${E}','${A}','Ana','Analista','Financeiro','pleno','x',0,'{"brainKey":"ana-financeiro"}');
+    insert into artifacts(id,organization_id,employee_id,created_by,name,kind,size_bytes,storage_path) values('${F}','${A}','${E}','${U}','boleto.pdf','pdf',100,'${A}/${F}.pdf');
+    insert into tasks(id,organization_id,employee_id,created_by,title,description,priority,requires_approval,skill_id,skill_version,skill_input) values('${T}','${A}','${E}','${U}','Documento','Conferir','media',false,'processar_documento','1.0.0','{"documentId":"${F}"}');`);
+    const admin=(sql:string,args:unknown[]=[])=>asUser(db,null,tx=>tx.query(sql,args),"service_role");
+    const claim=()=>admin("select * from claim_skill_execution($1,$2,$3,'chat')",[A,T,U]);
+    const approve=(actor=U,org=A,input:unknown={beneficiary:"Alfa",amount:1250,dueDate:"2027-01-20",category:"Materiais"})=>admin("select approve_document_entry($1,$2,$3,$4) as id",[org,T,actor,input]);
+    await assert.rejects(approve(),/approval denied/);
+    await assert.rejects(admin("select * from claim_skill_execution($1,$2,$3,'chat')",[B,T,V]),/permission denied/i);
+    assert.equal((await asUser(db,V,tx=>tx.query("select * from artifacts where id=$1",[F]))).rows.length,0);
+    const otherFile=crypto.randomUUID();
+    await db.query("insert into artifacts(id,organization_id,created_by,name,kind,size_bytes,storage_path) values($1,$2,$3,'outro.pdf','pdf',100,$4)",[otherFile,B,V,`${B}/${otherFile}.pdf`]);
+    await db.query("update tasks set skill_input=$1 where id=$2",[{documentId:otherFile},T]);
+    await assert.rejects(claim(),/Document access denied/);
+    await db.query("update tasks set skill_input=$1 where id=$2",[{documentId:F},T]);
+    await db.exec(`update organization_members set role='viewer' where user_id='${U}'`);await assert.rejects(claim(),/permission denied/i);
+    await db.exec(`update organization_members set role='owner' where user_id='${U}';update artifacts set created_by='${V}' where id='${F}'`);await assert.rejects(claim(),/Document access denied/);
+    await db.exec(`update artifacts set created_by='${U}' where id='${F}'`);
+    const e=(await claim()).rows[0] as {id:string;owner_token:string};
+    assert.equal((await claim()).rows.length,0);
+    const finish=(output:unknown)=>admin("select finish_skill_execution($1,$2,$3,'succeeded',$4,null,$5)",[A,e.id,e.owner_token,output,["processar_documento"]]);
+    await assert.rejects(finish({fonte:"arquivo"}),/Invalid document output/);
+    const output={fonte:"arquivo",document:{documentId:F,taskId:T,requiresApproval:true,hash:"a".repeat(64),fields:{beneficiary:"SECRET_ALFA"},warnings:[]}};
+    await db.exec(`insert into employee_permissions(organization_id,employee_id,capability,allowed) values('${A}','${E}','finance.documents.read',false)`);
+    await assert.rejects(finish(output),/permission or task state/);await db.exec("delete from employee_permissions");
+    await finish(output);
+    assert.equal((await db.query("select * from financial_accounts")).rows.length,0,"extração não lança conta");
+    assert.ok(!JSON.stringify((await db.query("select output_data from tasks where id=$1",[T])).rows).includes("SECRET_ALFA"));
+    assert.equal((await asUser(db,V,tx=>tx.query("select * from skill_executions"))).rows.length,0);
+    await assert.rejects(approve(V,B),/approval denied/);
+    await db.exec(`update organization_members set role='member' where user_id='${U}'`);await assert.rejects(approve(),/approval denied/);
+    await db.exec(`update organization_members set role='owner' where user_id='${U}'`);
+    await db.query("insert into employee_permissions(organization_id,employee_id,capability,allowed) values($1,$2,'finance.documents.record',false)",[A,E]);
+    await assert.rejects(approve(),/approval denied/);await db.exec("delete from employee_permissions");
+    await assert.rejects(asUser(db,U,tx=>tx.query("select approve_document_entry($1,$2,$3,$4)",[A,T,U,{}])),/permission denied/i);
+    await assert.rejects(approve(U,A,{beneficiary:"Alfa",amount:0,dueDate:"2027-01-20",category:"Materiais"}),/Invalid document review/);
+    await assert.rejects(approve(U,A,{beneficiary:"Alfa",amount:0.001,dueDate:"2027-01-20",category:"Materiais"}),/Invalid document review/);
+    const first=await approve(),second=await approve();assert.deepEqual(first.rows,second.rows);
+    assert.equal((await db.query("select * from financial_accounts")).rows.length,1);assert.equal((await db.query("select * from approvals where status='aprovada'")).rows.length,1);
+    await assert.rejects(approve(U,A,{beneficiary:"Alfa",amount:2000,dueDate:"2027-01-20",category:"Materiais"}),/another review/);
+    const secondTask=crypto.randomUUID();
+    await db.query("insert into tasks(id,organization_id,employee_id,created_by,title,description,priority,requires_approval,skill_id,skill_version,skill_input) values($1,$2,$3,$4,'Documento repetido','Conferir','media',false,'processar_documento','1.0.0',$5)",[secondTask,A,E,U,{documentId:F}]);
+    const again=(await admin("select * from claim_skill_execution($1,$2,$3,'worker')",[A,secondTask,U])).rows[0] as {id:string;owner_token:string};
+    await admin("select finish_skill_execution($1,$2,$3,'succeeded',$4,null,$5)",[A,again.id,again.owner_token,{...output,document:{...output.document,taskId:secondTask}},["processar_documento"]]);
+    assert.deepEqual((await admin("select approve_document_entry($1,$2,$3,$4) as id",[A,secondTask,U,{beneficiary:"Alfa",amount:1250,dueDate:"2027-01-20",category:"Materiais"}])).rows,first.rows);
+    assert.equal((await db.query("select * from financial_accounts")).rows.length,1,"novo upload do mesmo conteúdo não duplica lançamento");
+  }finally{await db.close();}
+});

@@ -3,7 +3,7 @@
 /**
  * Revisão de e-mail externo (cobrança da Ana, cotação do Carlos, resposta da Sofia, follow-up do Lucas).
  * Veio da antiga página de Aprovações, removida na limpeza de 2026-12-17: o mesmo fluxo, as mesmas
- * rotas e as mesmas funções do DemoProvider, agora dentro da Central de pendências.
+ * rotas e as mesmas funções do DemoProvider, agora dentro da conversa.
  * O rascunho é sempre lido do servidor; nada é enviado sem "Aprovar e enviar".
  */
 import { useCallback, useEffect, useState } from "react";

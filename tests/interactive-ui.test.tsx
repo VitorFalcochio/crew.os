@@ -198,12 +198,12 @@ test("aiui I1: trabalho do funcionário vira partes validadas, com id estável",
   assert.deepEqual(parts.map((part) => part.state === "ready" && part.block), employeeWorkBlocks("ana", tasks, approvals));
   for (const part of parts) assert.ok(partSchema.safeParse(part).success);
 
-  // Dado fora do contrato: não some nem quebra a conversa; aponta para a tela própria.
+  // Dado fora do contrato: não some nem quebra a conversa; diz o motivo.
   const [broken] = employeeWorkParts("ana", [], [approval("a2", "t9", "   ")]);
   assert.equal(broken.state, "unavailable");
-  assert.ok(broken.state === "unavailable" && broken.href === "/pendencias" && /Central de pendências/.test(broken.reason));
+  assert.ok(broken.state === "unavailable" && !broken.href && /Não foi possível mostrar esta aprovação/.test(broken.reason));
   const [badTask] = employeeWorkParts("ana", [{ ...(task("t3", "executando") as object), title: "" } as never], []);
-  assert.ok(badTask.state === "unavailable" && badTask.href === "/pendencias");
+  assert.ok(badTask.state === "unavailable" && /tarefa/.test(badTask.reason));
 
   // Visual igual: cada parte pronta renderiza exatamente o bloco de produção.
   const { MessageBlocks } = await import("../src/components/conversation/message-blocks");
@@ -212,7 +212,7 @@ test("aiui I1: trabalho do funcionário vira partes validadas, com id estável",
   for (const part of parts) if (part.state === "ready") assert.ok(html.includes(renderToStaticMarkup(<MessageBlocks blocks={[part.block as MessageBlock]} actions={actions} />)));
   assert.match(html, /data-kind="approval" data-state="ready"/);
 
-  const page = readFileSync("src/app/(app)/chat/[employee]/page.tsx", "utf8");
-  assert.match(page, /<MessageParts parts=\{work\}/);
+  const page = readFileSync("src/components/conversation/chat-work.tsx", "utf8");
+  assert.match(page, /<MessageParts parts=\{parts\}/);
   assert.doesNotMatch(page, /<MessageBlocks /, "o chat não tem mais um segundo caminho de renderização");
 });

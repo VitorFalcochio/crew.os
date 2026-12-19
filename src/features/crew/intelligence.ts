@@ -150,10 +150,9 @@ function impactFromActivity(activity: ExtendedActivity, employee?: Employee, tas
 }
 
 export function buildCrewImpactSummary(state: CrewIntelligenceState): CrewImpactSummary {
-  const hired = state.employees.filter((employee) => employee.hired);
   const approvedMoney = state.approvals.filter((approval) => approval.status === "aprovada").reduce((sum, approval) => sum + (approval.amount ?? 0), 0);
-  const moneyRecoveredOrProtected = hired.reduce((sum, employee) => sum + employee.savings, 0) + approvedMoney;
-  const timeSavedMinutes = hired.reduce((sum, employee) => sum + Math.round(employee.tasksCompleted * (employee.performance / 10)), 0);
+  const moneyRecoveredOrProtected = state.employees.reduce((sum, employee) => sum + employee.savings, 0) + approvedMoney;
+  const timeSavedMinutes = state.employees.reduce((sum, employee) => sum + Math.round(employee.tasksCompleted * (employee.performance / 10)), 0);
   const tasksExecuted = state.tasks.filter((task) => task.status === "concluída").length;
   const issuesFound = state.tasks.filter((task) => task.status === "falhou").length + state.approvals.filter((approval) => approval.status === "pendente").length;
   const pendingDecisions = state.approvals.filter((approval) => approval.status === "pendente").length;
@@ -166,7 +165,7 @@ export function buildCrewActivities(state: CrewIntelligenceState): CrewActivityD
   const approvalByTask = new Map(state.approvals.map((approval) => [approval.taskId, approval] as const));
   return state.activities.map((activity) => {
     const typedActivity = activity as ExtendedActivity;
-    const employee = getEmployee(activity.employeeId, state.employees) ?? state.employees.find((item) => item.hired) ?? state.employees[0];
+    const employee = getEmployee(activity.employeeId, state.employees) ?? state.employees[0];
     const task = activity.taskId ? state.tasks.find((item) => item.id === activity.taskId) : undefined;
     const approval = activity.taskId ? approvalByTask.get(activity.taskId) : undefined;
     const status = inferActivityStatus(typedActivity, task);
@@ -192,12 +191,11 @@ export function buildCrewActivities(state: CrewIntelligenceState): CrewActivityD
 }
 
 export function buildCrewBriefing(state: CrewIntelligenceState): CrewBriefingSnapshot {
-  const hired = state.employees.filter((employee) => employee.hired);
   const pendingApprovals = state.approvals.filter((approval) => approval.status === "pendente").sort((a, b) => (b.amount ?? 0) - (a.amount ?? 0));
   const activeTasks = state.tasks.filter((task) => ["planejando", "executando", "aguardando ferramenta", "aguardando aprovação", "aguardando_aprovacao"].includes(task.status));
-  const progress = hired.map((employee) => ({ label: employee.name, done: employee.status === "trabalhando" || employee.status === "disponível" }));
+  const progress = state.employees.map((employee) => ({ label: employee.name, done: employee.status === "trabalhando" || employee.status === "disponível" }));
 
-  const speakers = hired.map((employee) => {
+  const speakers = state.employees.map((employee) => {
     const employeeTasks = state.tasks.filter((task) => task.employeeId === employee.id);
     const employeeApprovals = pendingApprovals.filter((approval) => approval.employeeId === employee.id);
     const latestActivity = [...state.activities].reverse().find((activity) => activity.employeeId === employee.id);
@@ -238,7 +236,7 @@ export function buildCrewBriefing(state: CrewIntelligenceState): CrewBriefingSna
       title: pendingApprovals[0].title,
       description: pendingApprovals[0].impact,
       actionLabel: "Abrir pendências",
-      href: "/pendencias",
+      href: "/chat/geral",
     });
   }
   const overdueTask = state.tasks.find((task) => normalize(task.status).includes("execut") || normalize(task.description).includes("atras"));

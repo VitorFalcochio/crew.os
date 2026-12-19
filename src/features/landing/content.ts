@@ -11,6 +11,7 @@ import { AFTERME_CHARACTERS } from "@/design-system/components/character";
 /** Rotas públicas reais. O site não aponta para nada fora desta lista (testado). */
 export const SITE_ROUTES = {
   home: "/",
+  solutions: "/solucoes",
   earlyAccess: "/lista-de-espera",
   signIn: "/acesso",
   terms: "/termos",
@@ -18,20 +19,28 @@ export const SITE_ROUTES = {
 } as const;
 
 export const SECTION_IDS = {
-  showcase: "equipe",
+  problem: "rotina",
   employees: "funcionarios",
+  automation: "pedidos",
   demo: "demonstracao",
   how: "como-funciona",
   memory: "memoria",
   integrations: "integracoes",
   security: "seguranca",
+  benefits: "beneficios",
   faq: "perguntas",
 } as const;
 
-export const NAV_LINKS = [
-  { href: `#${SECTION_IDS.employees}`, label: "Funcionários" },
+/** Âncora do card de cada funcionário no carrossel. */
+export const employeeAnchor = (id: string) => `funcionario-${id}`;
+
+/** Menu "Recursos" do cabeçalho e coluna "Recursos" do rodapé. */
+export const RESOURCE_LINKS = [
   { href: `#${SECTION_IDS.how}`, label: "Como funciona" },
+  { href: `#${SECTION_IDS.demo}`, label: "Demonstração" },
   { href: `#${SECTION_IDS.integrations}`, label: "Integrações" },
+  { href: `#${SECTION_IDS.memory}`, label: "Memória empresarial" },
+  { href: `#${SECTION_IDS.security}`, label: "Segurança e controle" },
 ] as const;
 
 export const STAGE_LABEL: Record<CapabilityStage, string> = {
@@ -88,22 +97,43 @@ export interface ProblemItem {
   employeeId: LandingEmployee["id"];
   /** Competência do catálogo que responde à situação (o estágio vem dela). */
   capability: { catalogId: string; key: string };
+  /** Resposta ilustrativa do funcionário na seção "rotina". */
+  reply: string;
 }
 
 export const PROBLEMS: ProblemItem[] = [
-  { situation: "Contas e documentos acumulados", detail: "Boletos, notas e comprovantes chegando por todos os lados.", employeeId: "ana", capability: { catalogId: "ana", key: "inbox" } },
-  { situation: "Clientes aguardando respostas", detail: "Mensagens sem dono e perguntas que se repetem.", employeeId: "sofia", capability: { catalogId: "sofia", key: "triage" } },
-  { situation: "Notas fiscais para conferir", detail: "Campos, impostos e prazos que ninguém teve tempo de revisar.", employeeId: "marta", capability: { catalogId: "fiscal", key: "documents" } },
-  { situation: "Fornecedores para cotar", detail: "Três propostas, formatos diferentes, nenhuma comparação.", employeeId: "carlos", capability: { catalogId: "carlos", key: "quote" } },
-  { situation: "Processos repetitivos", detail: "As mesmas pautas e lembretes, todo mês, do zero.", employeeId: "julia", capability: { catalogId: "julia", key: "planning" } },
-  { situation: "Informações espalhadas", detail: "O histórico de cada cliente em planilhas, e-mails e na memória de alguém.", employeeId: "lucas", capability: { catalogId: "lucas", key: "pipeline" } },
+  { situation: "Contas e documentos acumulados", detail: "Boletos, notas e comprovantes chegando por todos os lados.", employeeId: "ana", capability: { catalogId: "ana", key: "inbox" }, reply: "Pode me mandar tudo. Eu separo boletos, notas e comprovantes e mostro o que vence primeiro." },
+  { situation: "Clientes aguardando respostas", detail: "Mensagens sem dono e perguntas que se repetem.", employeeId: "sofia", capability: { catalogId: "sofia", key: "triage" }, reply: "Eu faço a triagem das mensagens e separo o que é urgente para você." },
+  { situation: "Notas fiscais para conferir", detail: "Campos, impostos e prazos que ninguém teve tempo de revisar.", employeeId: "marta", capability: { catalogId: "fiscal", key: "documents" }, reply: "Eu confiro os campos essenciais e separo as notas com inconsistência." },
+  { situation: "Fornecedores para cotar", detail: "Três propostas, formatos diferentes, nenhuma comparação.", employeeId: "carlos", capability: { catalogId: "carlos", key: "quote" }, reply: "Eu coloco as propostas lado a lado: preço, prazo, frete e condição." },
+  { situation: "Processos repetitivos", detail: "As mesmas pautas e lembretes, todo mês, do zero.", employeeId: "julia", capability: { catalogId: "julia", key: "planning" }, reply: "Eu transformo os objetivos do mês em pautas organizadas por canal." },
+  { situation: "Informações espalhadas", detail: "O histórico de cada cliente em planilhas, e-mails e na memória de alguém.", employeeId: "lucas", capability: { catalogId: "lucas", key: "pipeline" }, reply: "Eu mantenho o funil atualizado e aviso quando um negócio parar." },
 ];
+
+/* ------------------------------------------------------------------ pedidos (automação) */
+
+/** Pedidos de exemplo, cada um ligado a uma competência real do catálogo (o estágio vem dela). */
+export const REQUESTS: { employeeId: LandingEmployee["id"]; request: string; text: string; capability: { catalogId: string; key: string }; image: "lucasArmsCrossed" | "sofiaTablet" | "anaPortrait" }[] = [
+  { employeeId: "lucas", request: "Lucas, revise o funil e me diga o que parou.", text: "Ele atualiza as etapas e sinaliza os negócios sem avanço ou sem informação.", capability: { catalogId: "lucas", key: "pipeline" }, image: "lucasArmsCrossed" },
+  { employeeId: "sofia", request: "Sofia, separe as mensagens urgentes de hoje.", text: "Ela classifica cada mensagem por assunto, urgência e sentimento.", capability: { catalogId: "sofia", key: "triage" }, image: "sofiaTablet" },
+  { employeeId: "ana", request: "Ana, o que vence nos próximos sete dias?", text: "Ela ordena os compromissos e mostra as entradas e saídas mais próximas.", capability: { catalogId: "ana", key: "calendar" }, image: "anaPortrait" },
+];
+
+/* ------------------------------------------------------------------ benefícios */
+
+export const BENEFITS = [
+  { icon: "repeat", title: "Menos trabalho repetitivo", text: "Triagem, conferência e organização saem da sua lista e vão para a equipe." },
+  { icon: "shield", title: "Nada sensível sem você", text: "Envios externos, cobranças e decisões com impacto esperam a sua aprovação." },
+  { icon: "message", title: "Tudo numa conversa", text: "Pergunte, delegue e acompanhe sem aprender outro sistema." },
+  { icon: "layers", title: "Comece por uma área", text: "A equipe toda já está disponível. Fale com um funcionário e envolva os outros quando fizer sentido." },
+  { icon: "history", title: "Histórico do que foi feito", text: "Cada funcionário registra o que fez, quando e por quê." },
+] as const;
 
 /* ------------------------------------------------------------------ como funciona */
 
 export const STEPS = [
   { title: "Apresente sua empresa", text: "Conte o nome, o segmento e como a sua operação funciona. É o ponto de partida de cada funcionário.", pose: "waving" as const },
-  { title: "Escolha seus funcionários", text: "Comece por uma área e amplie quando fizer sentido. Cada funcionário tem responsabilidades e limites próprios.", pose: "team" as const },
+  { title: "Conheça sua equipe", text: "Todos os funcionários já estão disponíveis; comece pela área que fizer sentido. Cada funcionário tem responsabilidades e limites próprios.", pose: "team" as const },
   { title: "Conecte seus sistemas", text: "Autorize só o que cada funcionário precisa. As conexões disponíveis aparecem com o estágio de cada uma.", pose: "fullBody" as const },
   { title: "Converse e delegue", text: "Pergunte, peça uma análise ou delegue uma tarefa. O que for sensível volta para você aprovar.", pose: "portrait" as const },
 ];
@@ -145,7 +175,7 @@ export const CONTROLS: { title: string; text: string; stage: ControlStage }[] = 
 export const FAQ: { question: string; answer: string }[] = [
   { question: "O que é um funcionário digital?", answer: "É um especialista de inteligência artificial com uma área definida, como financeiro ou atendimento. Ele conhece as responsabilidades da função, usa os sistemas que você autorizar e trabalha a partir de uma conversa." },
   { question: "Eles substituem a minha equipe?", answer: "Não. Eles assumem o trabalho repetitivo e preparam o que precisa de decisão. As decisões importantes continuam com as pessoas da sua empresa." },
-  { question: "Como eu peço uma tarefa?", answer: "Conversando. Você pode perguntar algo ou delegar uma tarefa. Quando delega, o funcionário mostra o andamento e o resultado na própria conversa." },
+  { question: "Como eu peço uma tarefa?", answer: "Conversando. Escreva o que precisa, como em qualquer conversa. Quando é uma tarefa, o funcionário mostra o andamento e o resultado na própria conversa." },
   { question: "Eles fazem alguma coisa sem a minha autorização?", answer: "Ações sensíveis, como enviar um e-mail para fora da empresa ou preparar uma cobrança, ficam aguardando a sua aprovação. Você vê o que será feito antes de acontecer." },
   { question: "Meus dados ficam seguros?", answer: "Os dados de cada empresa ficam isolados, e as credenciais das integrações são guardadas cifradas no servidor. Os funcionários nunca recebem a sua senha. Permissões mais detalhadas por funcionário estão em validação." },
   { question: "Quais sistemas posso conectar?", answer: "Google Workspace e Conta Azul estão em validação. WhatsApp, Google Drive, outros ERPs e CRMs estão planejados. A lista completa, com o estágio de cada conexão, está na seção de integrações." },

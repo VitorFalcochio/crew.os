@@ -9,3 +9,5 @@ supabase/.temp
 .crewos-data/
 
 certificates
+# Local visual review tooling and browser captures
+.tmp/

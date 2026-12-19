@@ -1,21 +1,23 @@
 import Image from "next/image";
+import { characterAssetPath } from "@/design-system/components/character";
 import { cn } from "@/lib/utils";
 
+// Elenco oficial. Rafael ainda não tem arte nova e mantém a foto antiga.
 const employeePortraits: Record<string, string> = {
-  AN: "/employees/ana.png",
-  A: "/employees/ana.png",
-  CA: "/employees/carlos.png",
-  C: "/employees/carlos.png",
-  SO: "/employees/sofia.png",
-  S: "/employees/sofia.png",
-  JU: "/employees/julia.png",
-  J: "/employees/julia.png",
-  LU: "/employees/lucas.png",
-  L: "/employees/lucas.png",
-  MA: "/employees/marta.png",
-  M: "/employees/marta.png",
-  RA: "/employees/rafael.png",
-  R: "/employees/rafael.png",
+  AN: characterAssetPath("ana", "avatar"),
+  A: characterAssetPath("ana", "avatar"),
+  CA: characterAssetPath("carlos", "avatar"),
+  C: characterAssetPath("carlos", "avatar"),
+  SO: characterAssetPath("sofia", "avatar"),
+  S: characterAssetPath("sofia", "avatar"),
+  JU: characterAssetPath("julia", "avatar"),
+  J: characterAssetPath("julia", "avatar"),
+  LU: characterAssetPath("lucas", "avatar"),
+  L: characterAssetPath("lucas", "avatar"),
+  MA: characterAssetPath("marta", "avatar"),
+  M: characterAssetPath("marta", "avatar"),
+  
+  
 };
 
 export function Avatar({ initials, color, size = "md", status }: { initials: string; color: string; size?: "xs" | "sm" | "md" | "lg" | "xl"; status?: string }) {

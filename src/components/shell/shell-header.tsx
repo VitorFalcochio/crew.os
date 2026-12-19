@@ -10,7 +10,7 @@ import { buttonClassName } from "@/design-system/components/button";
 import { CharacterPortrait } from "@/design-system/components/character";
 import { AftermeMark } from "@/design-system/components/identity";
 import { useDemo } from "@/features/demo/demo-provider";
-import { chatHref, shellBreadcrumbs } from "@/features/shell/navigation";
+import { TEAM_CHAT_HREF, chatHref, shellBreadcrumbs } from "@/features/shell/navigation";
 import { usePopover } from "./use-popover";
 
 const ACTIVE_TASK = ["executando", "planejando", "aguardando aprovação"];
@@ -31,11 +31,11 @@ export function ShellHeader({ onOpenMenu, menuOpen }: { onOpenMenu: () => void; 
       <Link href="/chat" className="am-shell-header__mark" aria-label="Afterme, nova conversa"><AftermeMark size={22} /></Link>
       <Breadcrumbs items={crumbs} className="am-shell-header__crumbs" />
       <div className="am-shell-header__actions">
-        {ready && !backendEnabled && <Badge tone="warning" dot className="am-shell-header__mode" title="Dados locais de validação; nenhuma ação externa é executada">Modo local · simulado</Badge>}
+        {ready && !backendEnabled && <Badge tone="warning" dot className="am-shell-header__mode" title="Dados salvos neste navegador. Envios externos exigem conexão e aprovação.">Modo local</Badge>}
         <GlobalSearch />
         <Notifications />
-        <Link href="/chat?delegar=1" className={buttonClassName({ size: "sm", className: "am-shell-header__cta" })} aria-label="Nova delegação">
-          <Plus size={15} aria-hidden="true" /><span className="am-shell-header__cta-text">Nova delegação</span>
+        <Link href="/chat" className={buttonClassName({ size: "sm", className: "am-shell-header__cta" })} aria-label="Nova conversa">
+          <Plus size={15} aria-hidden="true" /><span className="am-shell-header__cta-text">Nova conversa</span>
         </Link>
       </div>
     </header>
@@ -44,7 +44,7 @@ export function ShellHeader({ onOpenMenu, menuOpen }: { onOpenMenu: () => void; 
 
 function GlobalSearch() {
   const { employees, tasks, integrations, ready } = useDemo();
-  const taskHref = (employeeId: string) => { const employee = employees.find((item) => item.id === employeeId); return employee ? chatHref(employee) : "/pendencias"; };
+  const taskHref = (employeeId: string) => { const employee = employees.find((item) => item.id === employeeId); return employee ? chatHref(employee) : TEAM_CHAT_HREF; };
   const { open, toggle, close: closePopover, triggerRef, panelRef } = usePopover();
   const [query, setQuery] = useState("");
   const normalized = query.trim().toLocaleLowerCase("pt-BR");
@@ -71,7 +71,7 @@ function GlobalSearch() {
             {!normalized ? <p className="am-shell-popover__empty">Digite para buscar em toda a empresa.</p>
               : count === 0 ? <p className="am-shell-popover__empty">Nenhum resultado para “{query}”.</p>
                 : <ul className="am-shell-popover__list">
-                  {results?.employees.map((employee) => <li key={employee.id}><Link href={employee.hired ? chatHref(employee) : `/equipe/${employee.id}`} onClick={close}><CharacterPortrait name={employee.name} size="xs" /><span><strong>{employee.name}</strong><small>{employee.role}</small></span></Link></li>)}
+                  {results?.employees.map((employee) => <li key={employee.id}><Link href={chatHref(employee)} onClick={close}><CharacterPortrait name={employee.name} size="xs" /><span><strong>{employee.name}</strong><small>{employee.role}</small></span></Link></li>)}
                   {results?.tasks.map((task) => <li key={task.id}><Link href={taskHref(task.employeeId)} onClick={close}><Clock3 size={15} aria-hidden="true" /><span><strong>{task.title}</strong><small>{task.status}</small></span></Link></li>)}
                   {results?.integrations.map((integration) => <li key={integration.id}><Link href="/configuracoes?tab=integracoes" onClick={close}><span className="am-shell-search__mark" aria-hidden="true">{integration.initials}</span><span><strong>{integration.name}</strong><small>{integration.connected ? "Conectada" : "Disponível"}</small></span></Link></li>)}
                 </ul>}
@@ -85,7 +85,7 @@ function GlobalSearch() {
 function Notifications() {
   const { approvals, tasks, employees, ready } = useDemo();
   const { open, toggle, close, triggerRef, panelRef } = usePopover();
-  const taskHref = (employeeId: string) => { const employee = employees.find((item) => item.id === employeeId); return employee ? chatHref(employee) : "/pendencias"; };
+  const taskHref = (employeeId: string) => { const employee = employees.find((item) => item.id === employeeId); return employee ? chatHref(employee) : TEAM_CHAT_HREF; };
   const pending = ready ? approvals.filter((approval) => approval.status === "pendente") : [];
   const active = ready ? tasks.filter((task) => ACTIVE_TASK.includes(task.status)) : [];
   const label = pending.length ? `Notificações, ${pending.length} ${pending.length === 1 ? "aprovação pendente" : "aprovações pendentes"}` : "Notificações";
@@ -106,11 +106,11 @@ function Notifications() {
             <p className="am-shell-popover__empty"><CheckCircle2 size={18} aria-hidden="true" />Você está em dia.</p>
           ) : (
             <ul className="am-shell-popover__list">
-              {pending.map((approval) => <li key={approval.id}><Link href={`/pendencias?revisar=${encodeURIComponent(approval.id)}`} onClick={() => close()}><Bell size={15} aria-hidden="true" /><span><strong>{approval.title}</strong><small>Aguardando sua decisão · {approval.requestedAt}</small></span></Link></li>)}
+              {pending.map((approval) => <li key={approval.id}><Link href={`${TEAM_CHAT_HREF}?revisar=${encodeURIComponent(approval.id)}`} onClick={() => close()}><Bell size={15} aria-hidden="true" /><span><strong>{approval.title}</strong><small>Aguardando sua decisão · {approval.requestedAt}</small></span></Link></li>)}
               {active.slice(0, 4).map((task) => <li key={task.id}><Link href={taskHref(task.employeeId)} onClick={() => close()}><Clock3 size={15} aria-hidden="true" /><span><strong>{task.title}</strong><small>{task.status}{task.dueAt ? ` · ${task.dueAt}` : ""}</small></span></Link></li>)}
             </ul>
           )}
-          <Link href="/pendencias" className="am-shell-popover__footer" onClick={() => close()}>Abrir central de pendências</Link>
+          <Link href={TEAM_CHAT_HREF} className="am-shell-popover__footer" onClick={() => close()}>Ver tudo na conversa geral</Link>
         </div>
       )}
     </div>

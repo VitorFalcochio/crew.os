@@ -289,7 +289,6 @@ html[data-theme="light"] .app-shell .crew-agent:hover { background: #f6f7f2; }
 html[data-theme="light"] .app-shell .employee-task,
 html[data-theme="light"] .app-shell .detail-box { background: #f5f6f0; border-color: rgba(31, 36, 27, .1); }
 html[data-theme="light"] .app-shell .employee-card:hover,
-html[data-theme="light"] .app-shell .store-card:hover,
 html[data-theme="light"] .app-shell a.card:hover { background: #fff; border-color: rgba(164, 181, 29, .36); }
 
 html[data-theme="light"] .app-shell .local-mode-notice,

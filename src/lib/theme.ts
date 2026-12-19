@@ -3,7 +3,7 @@ export type ProductTheme = "light" | "dark";
 export const THEME_STORAGE_KEY = "crewos-theme";
 export const THEME_CHANGE_EVENT = "crewos:theme-change";
 /** Cor da barra do navegador em cada tema: o fundo (--am-bg) do design system. */
-export const THEME_COLOR: Record<ProductTheme, string> = { light: "#f7f7f5", dark: "#111110" };
+export const THEME_COLOR: Record<ProductTheme, string> = { light: "#F5F3ED", dark: "#171715" };
 
 /**
  * Decide o tema inicial antes da primeira pintura.

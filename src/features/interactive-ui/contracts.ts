@@ -167,9 +167,9 @@ const documentBlock = z.object({
 
 const artifactBlock = z.object({
   kind: z.literal("artifact"),
-  /** Arquivos produzidos pelo runtime (relatório, planilha, rascunho de e-mail) ligados à tarefa. */
-  taskId: id,
-  files: z.array(z.object({ fileId: id, name: text(200), kind: z.enum(["spreadsheet", "pdf", "email-draft", "text"]), href: internalHref })).min(1).max(20),
+  /** Arquivos produzidos pelo servidor, na conversa ou por uma tarefa (`taskId`). */
+  taskId: id.optional(),
+  files: z.array(z.object({ fileId: id, name: text(200), kind: z.enum(["spreadsheet", "pdf", "image", "email-draft", "text"]), href: internalHref, size: z.number().int().nonnegative().optional() })).min(1).max(20),
 });
 
 const integrationBlock = z.object({
@@ -191,7 +191,9 @@ const formBlock = z.object({
     type: z.enum(["text", "textarea", "number", "currency", "date", "select", "checkbox"]),
     required: z.boolean().default(false),
     options: z.array(z.object({ value: z.string().max(80), label: text(80) })).max(30).optional(),
-    defaultValue: z.union([z.string().max(2_000), z.number(), z.boolean()]).optional(),
+    defaultValue: z.union([z.string().max(20_000), z.number(), z.boolean()]).optional(),
+    hint: z.string().max(300).optional(),
+    placeholder: z.string().max(300).optional(),
   })).min(1).max(12),
   /** O envio vira uma ação do registro (ex.: delegar tarefa); o servidor revalida tudo. */
   submit: z.lazy(() => actionRefSchema),
@@ -210,6 +212,8 @@ export const actionRefSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("integration.execute"), approvalId: id }),
   z.object({ type: z.literal("task.delegate"), employeeId: id }),
   z.object({ type: z.literal("approval.request"), taskId: id, actionType: text(60) }),
+  /** Habilidade do registro (features/skills): o servidor confere dono, requisitos e campos. */
+  z.object({ type: z.literal("skill.run"), employeeId: id, skillId: id }),
 ]);
 export type ActionRef = z.infer<typeof actionRefSchema>;
 

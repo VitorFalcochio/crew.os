@@ -11,13 +11,15 @@ insert into public.organization_members (organization_id,user_id,role,permission
 ('20000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000001','owner','{"all":true}')
 on conflict (organization_id,user_id) do nothing;
 
-insert into public.digital_employees (id,organization_id,template_id,name,role_name,department,seniority,description,status,monthly_price,configuration) values
-('40000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','Ana','Financeiro Digital','Financeiro','Especialista','Mantém o caixa sob controle e prepara decisões financeiras.','aguardando_aprovacao',149,'{"performance":96,"brainKey":"ana-financeiro"}'),
-('40000000-0000-0000-0000-000000000002','20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000002','Carlos','Comprador Digital','Compras','Pleno','Compara fornecedores e recomenda compras.','trabalhando',99,'{"performance":92,"brainKey":"carlos-compras"}'),
-('40000000-0000-0000-0000-000000000003','20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000003','Sofia','Atendimento Digital','Atendimento','Pleno','Organiza e atende solicitações.','trabalhando',99,'{"performance":95,"brainKey":"sofia-atendimento"}'),
-('40000000-0000-0000-0000-000000000004','20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000004','Júlia','Marketing Digital','Marketing','Pleno','Prepara conteúdo e campanhas.','disponivel',99,'{"performance":90,"brainKey":"julia-marketing"}'),
-('40000000-0000-0000-0000-000000000005','20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000005','Lucas','Comercial Digital','Comercial','Pleno','Qualifica oportunidades e mantém o funil ativo.','disponivel',119,'{"performance":93,"brainKey":"lucas-comercial"}')
+insert into public.digital_employees (id,organization_id,template_id,name,role_name,department,seniority,description,status,configuration) values
+('40000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','Ana','Financeiro Digital','Financeiro','Especialista','Mantém o caixa sob controle e prepara decisões financeiras.','aguardando_aprovacao','{"performance":96,"brainKey":"ana-financeiro"}'),
+('40000000-0000-0000-0000-000000000002','20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000002','Carlos','Comprador Digital','Compras','Pleno','Compara fornecedores e recomenda compras.','trabalhando','{"performance":92,"brainKey":"carlos-compras"}'),
+('40000000-0000-0000-0000-000000000003','20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000003','Sofia','Atendimento Digital','Atendimento','Pleno','Organiza e atende solicitações.','trabalhando','{"performance":95,"brainKey":"sofia-atendimento"}'),
+('40000000-0000-0000-0000-000000000004','20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000004','Júlia','Marketing Digital','Marketing','Pleno','Prepara conteúdo e campanhas.','disponivel','{"performance":90,"brainKey":"julia-marketing"}'),
+('40000000-0000-0000-0000-000000000005','20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000005','Lucas','Comercial Digital','Comercial','Pleno','Qualifica oportunidades e mantém o funil ativo.','disponivel','{"performance":93,"brainKey":"lucas-comercial"}')
 on conflict (id) do nothing;
+-- Marta, Rafael e quem mais estiver publicado no catálogo.
+select public.provision_default_employees('20000000-0000-0000-0000-000000000001');
 
 insert into public.tasks (id,organization_id,employee_id,title,description,priority,status,due_at,requires_approval,created_by,input_data,output_data,started_at) values
 ('50000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001','Analisar vencimentos dos próximos 7 dias','Analise contas e prepare cobranças para clientes atrasados.','alta','aguardando_aprovacao',now()+interval '7 hours',true,'30000000-0000-0000-0000-000000000001','{"window_days":7}','{"accounts":12,"overdue_customers":3,"collection_total":18740}',now()-interval '1 hour'),
@@ -63,7 +65,7 @@ on conflict (id) do nothing;
 insert into public.messages (conversation_id,sender_type,sender_id,content) values
 ('70000000-0000-0000-0000-000000000001','employee','40000000-0000-0000-0000-000000000001','Bom dia, Vitor. As cobranças estão prontas e aguardam sua aprovação.');
 insert into public.subscriptions (organization_id,plan,included_employees,additional_employees,base_price,additional_price,status,current_period_start,current_period_end) values
-('20000000-0000-0000-0000-000000000001','crew_starter',3,2,299,99,'active',date_trunc('month',now()),date_trunc('month',now())+interval '1 month')
+('20000000-0000-0000-0000-000000000001','crew_starter',7,0,299,0,'active',date_trunc('month',now()),date_trunc('month',now())+interval '1 month')
 on conflict (organization_id) do nothing;
 
 insert into public.financial_accounts (organization_id,external_id,customer_name,document,amount,due_date,direction,status,source) values

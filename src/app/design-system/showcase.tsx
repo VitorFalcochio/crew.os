@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
-  Bell, BookOpen, Bot, Check, ClipboardCheck, Inbox, Mail, Moon, Plus, Search, Settings, ShoppingCart, Sun, Users, Wallet,
+  Bell, BookOpen, Bot, Check, ClipboardCheck, Inbox, Mail, Moon, Plus, Search, Settings, ShoppingCart, Sun, Wallet,
 } from "lucide-react";
 import {
   Avatar, Badge, Breadcrumbs, Button, Card, CardBody, CardFooter, CardHeader, Checkbox, EmptyState, Field, IconButton, Input,
@@ -42,7 +42,6 @@ const NAV_SECTIONS = [
   { items: [
     { href: "/chat", label: "Nova conversa", icon: <Plus /> },
     { href: "/pendencias", label: "Central de pendências", icon: <Inbox /> },
-    { href: "/catalogo", label: "Contratar funcionário", icon: <Users /> },
     { href: "/configuracoes", label: "Configurações", icon: <Settings /> },
   ] },
   { label: "Mais", items: [
@@ -132,7 +131,7 @@ export function DesignSystemShowcase() {
               <Card variant="flat"><CardBody className={styles.stack}><Logo size="lg" /><p className={styles.label}>Logotipo horizontal</p></CardBody></Card>
               <Card variant="flat"><CardBody className={styles.stack}><span style={{ color: "var(--am-text)" }}><AftermeMark size={44} title="Monograma Afterme" /></span><p className={styles.label}>Monograma (ícone do app, favicon)</p></CardBody></Card>
               <Card variant="flat" style={{ background: "var(--am-surface-inverse)", borderColor: "transparent" }}>
-                <CardBody className={styles.stack}><p className="am-display" style={{ margin: 0, fontSize: 34, lineHeight: "38px", color: "var(--am-text-inverse)" }}>O trabalho <em>continua.</em></p><p className={styles.label} style={{ color: "var(--am-text-disabled)" }}>Slogan em Instrument Serif</p></CardBody>
+                <CardBody className={styles.stack}><p className="am-display" style={{ margin: 0, fontSize: 34, lineHeight: "38px", color: "var(--am-text-inverse)" }}>O trabalho <em>continua.</em></p><p className={styles.label} style={{ color: "var(--am-text-disabled)" }}>Slogan em Manrope</p></CardBody>
               </Card>
             </div>
           </Section>
@@ -173,7 +172,7 @@ export function DesignSystemShowcase() {
           </Section>
 
           {/* ---------------------------------------------------------------- tipografia */}
-          <Section id="tipografia" title="Tipografia" description="Geist na interface, Instrument Serif só em títulos de destaque do site e Geist Mono para dados técnicos. Tamanho mínimo de 12px; o produto atual chega a 5px.">
+          <Section id="tipografia" title="Tipografia" description="Geist na interface, Manrope só em títulos de destaque do site e IBM Plex Mono para dados técnicos. Tamanho mínimo de 12px; o produto atual chega a 5px.">
             <div className={styles.panel}>
               {typeScale.map((row) => (
                 <div key={row.token} className={styles.typeRow}>
@@ -312,8 +311,8 @@ export function DesignSystemShowcase() {
               <Card variant="sunken">
                 <CardHeader title="Avatar com retrato atual" description="Os retratos atuais são fotorrealistas e escuros. Serão substituídos por personagens em 3D cinematográfico (ver documentação)." />
                 <CardBody className={styles.row}>
-                  <Avatar name="Ana" src="/employees/ana.png" size="xl" status="working" />
-                  <Avatar name="Carlos" src="/employees/carlos.png" size="lg" />
+                  <Avatar name="Ana" src="/brand/identities/ana.svg" size="xl" status="working" />
+                  <Avatar name="Carlos" src="/brand/identities/carlos.svg" size="lg" />
                   <Avatar name="Sofia" size="lg" />
                   <Avatar name="Júlia" size="md" />
                   <Avatar name="Lucas" size="sm" />

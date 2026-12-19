@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { PanelRight, UserRoundX } from "lucide-react";
@@ -8,14 +8,16 @@ import { Badge } from "@/design-system/components/badge";
 import { IconButton, buttonClassName } from "@/design-system/components/button";
 import { CharacterPortrait } from "@/design-system/components/character";
 import { EmptyState } from "@/design-system/components/identity";
-import { ChatComposer, ChatMessages, ChatTopbar, IntentSwitch } from "@/components/conversation/chat-ui";
+import { ChatComposer, ChatMessages, ChatTopbar } from "@/components/conversation/chat-ui";
+import { SkillChips } from "@/components/conversation/skill-chips";
 import { ContextPanel } from "@/components/conversation/context-panel";
-import { MessageParts } from "@/components/interactive-ui/message-parts";
+import { ChatWork, useChatWork } from "@/components/conversation/chat-work";
 import { useDemo } from "@/features/demo/demo-provider";
-import { takeOutgoingMessage, type ChatIntent } from "@/features/conversation/chat-store";
-import { attachmentSupport, employeeWorkParts } from "@/features/conversation/work";
-import { chatSuggestionsFor, useEmployeeChat } from "@/features/conversation/use-employee-chat";
-import { useIntentFromUrl } from "@/features/conversation/use-intent-from-url";
+import { takeOutgoingMessage } from "@/features/conversation/chat-store";
+import { attachmentSupport } from "@/features/conversation/work";
+import { useEmployeeChat } from "@/features/conversation/use-employee-chat";
+import { skillsFor, suggestedSkills } from "@/features/skills/registry";
+import { useCapabilities } from "@/features/skills/use-capabilities";
 import { findEmployeeBySlug } from "@/features/shell/navigation";
 import type { Employee } from "@/types/domain";
 import "@/components/conversation/conversation.css";
@@ -31,16 +33,16 @@ export default function EmployeeConversationPage() {
   if (!ready) {
     return <><ChatTopbar><h1>Conversa</h1></ChatTopbar><div className="am-chat-skeleton" aria-busy="true"><span /><span /><span /><span className="am-sr-only">Carregando</span></div></>;
   }
-  if (!employee || !employee.hired) {
+  if (!employee) {
     return (
       <>
-        <ChatTopbar><h1>{employee?.name ?? "Conversa"}</h1></ChatTopbar>
+        <ChatTopbar><h1>Conversa</h1></ChatTopbar>
         <div className="am-chat-state">
           <EmptyState
             icon={<UserRoundX size={20} />}
-            title={employee ? `${employee.name} ainda não faz parte da sua equipe` : "Funcionário não encontrado"}
-            description={employee ? "Contrate para começar a conversar." : "Este endereço não corresponde a ninguém da sua equipe."}
-            action={<Link href={employee ? "/catalogo" : "/chat"} className={buttonClassName({ size: "sm" })}>{employee ? "Ver catálogo" : "Nova conversa"}</Link>}
+            title="Funcionário não encontrado"
+            description="Este endereço não corresponde a ninguém da sua equipe."
+            action={<Link href="/chat" className={buttonClassName({ size: "sm" })}>Nova conversa</Link>}
           />
         </div>
       </>
@@ -51,35 +53,36 @@ export default function EmployeeConversationPage() {
 }
 
 function Conversation({ employee }: { employee: Employee }) {
-  const { backendEnabled, tasks, approvals, activities, delegateTask, resolveApproval, runAnaAnalysis, processFinancialDocuments } = useDemo();
-  const { messages, loaded, replying, send, append } = useEmployeeChat(employee);
-  const [intent, setIntent] = useState<ChatIntent>("ask");
-  useIntentFromUrl(setIntent);
+  const { backendEnabled, tasks, activities, processFinancialDocuments, chatSession } = useDemo();
+  const { messages, loaded, replying, send, append, runSkill } = useEmployeeChat(employee);
+  const { capabilities, loaded: capabilitiesLoaded } = useCapabilities();
   const [contextOpen, setContextOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
   const threadRef = useRef<HTMLOListElement>(null);
-  const work = employeeWorkParts(employee.id, tasks, approvals);
+  const work = useChatWork([employee]);
   const attachments = attachmentSupport(employee, backendEnabled);
-
-  // Delegar = o mecanismo de sempre (delegateTask → POST /api/tasks no modo conectado).
-  const delegate = useCallback((text: string) => {
-    delegateTask({ employeeId: employee.id, title: text.slice(0, 90), description: text, priority: "média", requiresApproval: true });
-    append(`Tarefa delegada: ${text}`);
-  }, [append, delegateTask, employee.id]);
 
   // Mensagem escrita em "Nova conversa": entregue uma única vez, depois que o histórico carregou.
   useEffect(() => {
     if (!loaded) return;
-    const outgoing = takeOutgoingMessage(employee.id);
+    const outgoing = takeOutgoingMessage(chatSession, employee.id);
     if (!outgoing) return;
-    if (outgoing.intent === "delegate") delegate(outgoing.text);
-    else void send(outgoing.text);
-  }, [delegate, employee.id, loaded, send]);
+    const skill = outgoing.skillId && skillsFor(employee).find((item) => item.id === outgoing.skillId);
+    void (skill ? runSkill(skill) : send(outgoing.text));
+  }, [chatSession, employee, loaded, runSkill, send]);
 
   useEffect(() => {
     const thread = threadRef.current;
-    if (thread) thread.scrollTop = thread.scrollHeight;
-  }, [messages.length, replying, work.length]);
+    if (thread && !new URLSearchParams(window.location.search).has("revisar")) thread.scrollTop = thread.scrollHeight;
+  }, [messages.length, replying, work.count]);
+
+  // Acompanha o texto chegando só se a pessoa já está no fim da conversa.
+  const last = messages.at(-1);
+  const partialLength = last?.streaming ? last.text.length + 20 * ((last.activities?.length ?? 0) + (last.parts?.length ?? 0)) : 0;
+  useEffect(() => {
+    const thread = threadRef.current;
+    if (thread && partialLength && thread.scrollHeight - thread.scrollTop - thread.clientHeight < 160) thread.scrollTop = thread.scrollHeight;
+  }, [partialLength]);
 
   async function submit(text: string, file?: File) {
     if (file) {
@@ -87,8 +90,8 @@ function Conversation({ employee }: { employee: Employee }) {
       append(`Anexo: ${file.name}${text ? ` · ${text}` : ""}`);
       setUploading(true);
       try {
-        const result = await processFinancialDocuments([file]);
-        append(`Documento processado pela Ana: ${result.processed} organizado(s), ${result.reviews} para revisão, ${result.duplicates} duplicado(s). O arquivo original não foi armazenado. Detalhes na área de trabalho do Financeiro.`, "system");
+        const result = await processFinancialDocuments([file], employee.id);
+        for (const documentReview of result.documents ?? []) append("Confira os dados extraídos antes de aprovar o lançamento.", "employee", { documentReview });
       } catch (error) {
         append(`O documento não foi processado: ${error instanceof Error ? error.message : "erro desconhecido"}.`, "system");
       } finally {
@@ -96,12 +99,10 @@ function Conversation({ employee }: { employee: Employee }) {
       }
       return;
     }
-    if (intent === "delegate") delegate(text);
-    else void send(text);
+    void send(text);
   }
 
   const onlyGreeting = !messages.some((message) => message.from === "user");
-  const anaLocalAnalysis = !backendEnabled && employee.id === "ana";
 
   return (
     <>
@@ -117,34 +118,26 @@ function Conversation({ employee }: { employee: Employee }) {
       <div className="am-chat-body" data-context={contextOpen ? "open" : "closed"}>
         <div className="am-chat-column">
           <ol ref={threadRef} className="am-chat-thread" aria-label={`Conversa com ${employee.name}`} aria-live="polite">
-            <ChatMessages messages={messages} employee={employee} replying={replying} />
-            {work.length > 0 && (
-              <li className="am-chat-work" aria-labelledby="am-chat-work-label">
-                <p className="am-chat-work__label" id="am-chat-work-label">Em andamento com {employee.name} · estado atual</p>
-                <MessageParts parts={work} actions={{ onApprovalDecision: resolveApproval }} />
-              </li>
-            )}
+            <ChatMessages messages={messages} employee={employee} replying={replying} actions={{
+              run: (ref, input) => {
+                const skill = ref.type === "skill.run" && skillsFor(employee).find((item) => item.id === ref.skillId);
+                if (skill && input.type === "skill.run") void runSkill(skill, input.values);
+              },
+            }} />
+            <ChatWork work={work} />
           </ol>
           <div className="am-chat-dock">
-            {(onlyGreeting || anaLocalAnalysis) && (
-              <ul className="am-chat-chips" aria-label="Sugestões">
-                {anaLocalAnalysis && <li><button type="button" onClick={() => { if (runAnaAnalysis()) append("Pedi à Ana: analisar as contas a receber e preparar cobranças."); }}>Analisar contas a receber</button></li>}
-                {onlyGreeting && chatSuggestionsFor(employee.id).map((suggestion) => <li key={suggestion}><button type="button" onClick={() => void send(suggestion)} disabled={replying}>{suggestion}</button></li>)}
-              </ul>
-            )}
             <ChatComposer
-              placeholder={intent === "delegate" ? `Descreva a tarefa para ${employee.name}…` : `Mensagem para ${employee.name}…`}
+              placeholder={`Mensagem para ${employee.name}…`}
               busy={replying || uploading}
               attachments={attachments}
-              submitLabel={intent === "delegate" ? "Delegar tarefa" : "Enviar"}
               onSubmit={(text, file) => void submit(text, file)}
-            >
-              <IntentSwitch value={intent} onChange={setIntent} />
-            </ChatComposer>
-            <p className="am-chat-dock__note">{intent === "delegate" ? "A tarefa entra na fila da equipe. Ações externas sempre pedem a sua aprovação." : "As respostas usam os dados da sua empresa. Ações externas sempre pedem a sua aprovação."}</p>
+            />
+            {onlyGreeting && capabilitiesLoaded && <SkillChips items={suggestedSkills(skillsFor(employee), capabilities).map((skill) => ({ skill }))} capabilities={capabilities} disabled={replying} onPick={({ skill }) => void runSkill(skill)} />}
+            <p className="am-chat-dock__note">Pergunte ou peça uma tarefa. Ações externas sempre pedem a sua aprovação.</p>
           </div>
         </div>
-        {contextOpen && <ContextPanel employee={employee} tasks={tasks} activities={activities} onClose={() => setContextOpen(false)} />}
+        {contextOpen && <ContextPanel employee={employee} tasks={tasks} activities={activities} capabilities={capabilities} onClose={() => setContextOpen(false)} />}
       </div>
     </>
   );

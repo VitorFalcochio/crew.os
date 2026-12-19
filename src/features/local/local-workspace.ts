@@ -1,5 +1,5 @@
 import { employees, integrations } from "@/features/demo/services/seed";
-import type { DemoState } from "@/types/domain";
+import type { DemoState, Employee } from "@/types/domain";
 
 export const LOCAL_ACCOUNT_KEY = "crewos-local-account-v1";
 export const LOCAL_SESSION_KEY = "crewos-local-session-v1";
@@ -92,23 +92,30 @@ export function clearLocalMvp() {
   window.localStorage.removeItem("crewos-sidebar-collapsed");
 }
 
-export function createLocalWorkspace(company: LocalCompany, selectedEmployeeIds: string[]) {
+/** Funcionário padrão no começo do trabalho: especialidades do catálogo, sem os números de exemplo. */
+const newcomer = (employee: Employee): Employee => ({ ...employee, status: "disponível", currentTask: "Sem tarefa no momento", tasksCompleted: 0, savings: 0, performance: 0, successRate: 0, averageTime: "—" });
+
+/**
+ * Toda empresa tem todos os funcionários padrão. Quem já está salvo fica como está (status, tarefas,
+ * números); quem falta entra. Também limpa os campos de contratação e preço dos dados antigos.
+ */
+export function withDefaultTeam(stored: Employee[]): Employee[] {
+  const clean = stored.map((item) => {
+    const { hired, monthlyPrice, ...employee } = item as Employee & { hired?: boolean; monthlyPrice?: number };
+    void monthlyPrice;
+    return hired === false ? { ...employee, currentTask: "Sem tarefa no momento" } : employee;
+  });
+  const byId = new Map(clean.map((employee) => [employee.id, employee]));
+  const known = new Set(employees.map((employee) => employee.id));
+  return [...employees.map((employee) => byId.get(employee.id) ?? newcomer(employee)), ...clean.filter((employee) => !known.has(employee.id))];
+}
+
+export function createLocalWorkspace(company: LocalCompany) {
   const account = readLocalAccount();
   if (!account) throw new Error("Crie sua conta local antes de configurar a empresa");
-  const selected = new Set(selectedEmployeeIds);
   const now = new Date().toISOString();
   const state: DemoState = {
-    employees: employees.map((employee) => ({
-      ...employee,
-      hired: selected.has(employee.id),
-      status: selected.has(employee.id) ? "disponível" : "disponível",
-      currentTask: selected.has(employee.id) ? "Pronta para receber a primeira tarefa" : "Ainda não contratada",
-      tasksCompleted: 0,
-      savings: 0,
-      performance: 0,
-      successRate: 0,
-      averageTime: "—",
-    })),
+    employees: employees.map(newcomer),
     tasks: [],
     approvals: [],
     activities: [{ id: crypto.randomUUID(), title: "Empresa criada no MVP local", description: `${company.name} iniciou um ambiente local de validação. Nenhuma ação externa será executada.`, type: "sistema", createdAt: "Agora" }],
@@ -139,13 +146,35 @@ export function createLocalWorkspace(company: LocalCompany, selectedEmployeeIds:
   return workspace;
 }
 
+/** Empresa padrão do ambiente de testes (a mesma sugerida no onboarding). */
+export const DEFAULT_LOCAL_COMPANY: LocalCompany = {
+  name: "Construtora Alpha",
+  industry: "Construção civil",
+  size: "11-50",
+  departments: "Financeiro, Compras, Comercial",
+  difficulties: "Acompanhar vencimentos, cobrar clientes e comparar fornecedores sem perder prazos.",
+};
+
+/**
+ * Modo de testes sem Supabase: o acesso já foi validado pelo /acesso (cookie no servidor), então a
+ * conta e a empresa locais são criadas automaticamente quando não existem. Leva direto ao chat, sem
+ * cadastro nem onboarding. O que já existir no navegador é mantido.
+ */
+export async function ensureLocalDevWorkspace() {
+  if (!storageAvailable()) throw new Error("Armazenamento local indisponível");
+  const account = readLocalAccount();
+  if (!account) await createLocalAccount({ name: "Equipe de testes", email: "teste@afterme.local", password: crypto.randomUUID() });
+  else window.localStorage.setItem(LOCAL_SESSION_KEY, account.email);
+  return readLocalWorkspace() ?? createLocalWorkspace(DEFAULT_LOCAL_COMPANY);
+}
+
 export function readLocalWorkspace(): LocalWorkspace | null {
   if (!storageAvailable()) return null;
   try {
     const raw = window.localStorage.getItem(LOCAL_WORKSPACE_KEY);
     const workspace = raw ? JSON.parse(raw) as LocalWorkspace : null;
     if (workspace?.version !== 1) return null;
-    return { ...workspace, state: { ...workspace.state, financialAccounts: workspace.state.financialAccounts ?? [], financialBalances: workspace.state.financialBalances ?? [], financialCollectionEvents: workspace.state.financialCollectionEvents ?? [], financialDocuments: workspace.state.financialDocuments ?? [], financialEntries: workspace.state.financialEntries ?? [], anaAuditEvents: workspace.state.anaAuditEvents ?? [], financialHandoffs: workspace.state.financialHandoffs ?? [], financialBudgets: workspace.state.financialBudgets ?? [], procurementRequests: workspace.state.procurementRequests ?? [], suppliers: workspace.state.suppliers ?? [], supplierQuotes: workspace.state.supplierQuotes ?? [], supportCases: workspace.state.supportCases ?? [], salesLeads: workspace.state.salesLeads ?? [] } };
+    return { ...workspace, state: { ...workspace.state, employees: withDefaultTeam(workspace.state.employees), financialAccounts: workspace.state.financialAccounts ?? [], financialBalances: workspace.state.financialBalances ?? [], financialCollectionEvents: workspace.state.financialCollectionEvents ?? [], financialDocuments: workspace.state.financialDocuments ?? [], financialEntries: workspace.state.financialEntries ?? [], anaAuditEvents: workspace.state.anaAuditEvents ?? [], financialHandoffs: workspace.state.financialHandoffs ?? [], financialBudgets: workspace.state.financialBudgets ?? [], procurementRequests: workspace.state.procurementRequests ?? [], suppliers: workspace.state.suppliers ?? [], supplierQuotes: workspace.state.supplierQuotes ?? [], supportCases: workspace.state.supportCases ?? [], salesLeads: workspace.state.salesLeads ?? [] } };
   } catch {
     return null;
   }

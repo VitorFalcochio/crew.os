@@ -40,12 +40,12 @@ function inferPriority(prompt: string): Priority {
 export function buildDirectorPlan(prompt: string, employees: Employee[]): DirectorPlan {
   const objective = prompt.trim();
   const normalized = normalize(objective);
-  const hired = employees.filter((employee) => employee.hired && employee.status !== "pausado");
+  const active = employees.filter((employee) => employee.status !== "pausado");
   const matchedDepartments = departmentRoutes.filter((route) => route.words.some((word) => normalized.includes(word)));
-  const routes = matchedDepartments.length ? matchedDepartments : [{ department: hired[0]?.department ?? "Operação", words: [] }];
+  const routes = matchedDepartments.length ? matchedDepartments : [{ department: active[0]?.department ?? "Operação", words: [] }];
   const unavailableDepartments: string[] = [];
   const assignments = routes.flatMap((route, index) => {
-    const employee = hired.find((item) => item.department === route.department);
+    const employee = active.find((item) => item.department === route.department);
     if (!employee) { unavailableDepartments.push(route.department); return []; }
     return [{
       employee,
@@ -60,17 +60,16 @@ export function buildDirectorPlan(prompt: string, employees: Employee[]): Direct
 }
 
 export function buildDirectorSnapshot(state: Pick<DemoState, "employees" | "tasks" | "approvals" | "activities" | "financialHandoffs">) {
-  const hired = state.employees.filter((employee) => employee.hired);
   const activeTasks = state.tasks.filter((task) => ["recebida", "planejando", "executando", "aguardando ferramenta", "aguardando aprovação"].includes(task.status));
   const pendingApprovals = state.approvals.filter((approval) => approval.status === "pendente");
   const failedTasks = state.tasks.filter((task) => task.status === "falhou");
   const handoffs = state.financialHandoffs.filter((handoff) => handoff.status !== "resolved");
-  const working = hired.filter((employee) => employee.status === "trabalhando").length;
-  const waiting = hired.filter((employee) => employee.status === "aguardando aprovação").length;
+  const working = state.employees.filter((employee) => employee.status === "trabalhando").length;
+  const waiting = state.employees.filter((employee) => employee.status === "aguardando aprovação").length;
   const priorities = [
-    ...failedTasks.map((task) => ({ type: "error" as const, title: task.title, description: "A execução falhou e precisa de replanejamento.", href: "/pendencias" })),
-    ...pendingApprovals.map((approval) => ({ type: "approval" as const, title: approval.title, description: approval.impact, href: "/pendencias" })),
+    ...failedTasks.map((task) => ({ type: "error" as const, title: task.title, description: "A execução falhou e precisa de replanejamento.", href: "/chat/geral" })),
+    ...pendingApprovals.map((approval) => ({ type: "approval" as const, title: approval.title, description: approval.impact, href: "/chat/geral" })),
     ...handoffs.map((handoff) => ({ type: "handoff" as const, title: handoff.title, description: `${handoff.toDepartment} recebeu contexto do Financeiro.`, href: "/chat" })),
   ].slice(0, 8);
-  return { hired, activeTasks, pendingApprovals, failedTasks, handoffs, working, waiting, priorities, recentActivities: state.activities.slice(0, 8) };
+  return { team: state.employees, activeTasks, pendingApprovals, failedTasks, handoffs, working, waiting, priorities, recentActivities: state.activities.slice(0, 8) };
 }

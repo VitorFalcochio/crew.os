@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowUp, Inbox, Menu, Moon, PanelRight, Paperclip, Plus, Settings, Sun, UserPlus, X } from "lucide-react";
+import { ArrowUp, Inbox, Menu, Moon, PanelRight, Paperclip, Plus, Settings, Sun, X } from "lucide-react";
 import { AftermeMark, Avatar, Badge, Button, CharacterPortrait, IconButton, Logo, StatusBadge, ThemeRoot, avatarStatusFor } from "@/design-system";
 import { applyTheme, useProductTheme } from "@/components/layout/theme-toggle";
 import { MessageBlocks } from "@/components/conversation/message-blocks";
@@ -151,7 +151,6 @@ function Sidebar({ view, employeeId, theme, onNew, onOpen, onPending }: {
               </button>
             </li>
           ))}
-          <li><Link href="/store" className="cf-side__item cf-side__item--muted"><UserPlus size={15} aria-hidden="true" /><span>Contratar funcionário</span></Link></li>
         </ul>
 
         <h2 className="cf-side__label">Histórico</h2>

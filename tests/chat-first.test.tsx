@@ -97,10 +97,12 @@ test("histórico: só conversas da empresa atual, com pergunta do usuário, mais
 
 test("nova conversa: mensagem entregue uma única vez e só ao funcionário certo", async () => {
   const { queueOutgoingMessage, takeOutgoingMessage } = await import("../src/features/conversation/chat-store");
-  queueOutgoingMessage({ employeeId: "ana", text: "Oi", intent: "ask" });
-  assert.equal(takeOutgoingMessage("carlos"), undefined);
-  assert.equal(takeOutgoingMessage("ana")?.text, "Oi");
-  assert.equal(takeOutgoingMessage("ana"), undefined, "recarregar ou voltar não reenvia");
+  const { beginChatSession } = await import("../src/features/conversation/chat-cache");
+  const session = beginChatSession({ mode: "local", userId: "test", organizationId: "test" });
+  queueOutgoingMessage(session, { employeeId: "ana", text: "Oi" });
+  assert.equal(takeOutgoingMessage(session, "carlos"), undefined);
+  assert.equal(takeOutgoingMessage(session, "ana")?.text, "Oi");
+  assert.equal(takeOutgoingMessage(session, "ana"), undefined, "recarregar ou voltar não reenvia");
 });
 
 // ------------------------------------------------------------------ trabalho na conversa (etapa B)
@@ -114,14 +116,13 @@ test("conversa: só tarefas e aprovações reais do próprio funcionário, sem d
     [task("t1", "ana", "executando"), task("t2", "ana", "aguardando aprovação"), task("t3", "ana", "concluída"), task("t4", "ana", "falhou", "Gmail desconectado"), task("t5", "carlos", "executando")],
     [approval("a1", "ana", "t2", "pendente", "act-1"), approval("a2", "ana", "t9", "aprovada"), approval("a3", "carlos", "t5", "pendente")],
   );
-  assert.deepEqual(blocks.map((block) => `${block.kind}:${block.kind === "approval" ? block.approvalId : block.kind === "task" ? block.taskId : ""}`), ["approval:a1", "task:t1", "task:t4"]);
-  const a1 = blocks[0];
-  assert.ok(a1.kind === "approval" && a1.reviewHref === "/pendencias?revisar=a1", "e-mail externo é revisado na Central de pendências, já aberto");
-  const t4 = blocks[2];
+  assert.deepEqual(blocks.map((block) => `${block.kind}:${block.kind === "approval" ? block.approvalId : block.kind === "task" ? block.taskId : ""}`), ["task:t4", "task:t1"], "falha primeiro; e-mail externo tem revisão própria e não duplica a tarefa");
+  const t4 = blocks[0];
   assert.ok(t4.kind === "task" && t4.detail === "Gmail desconectado", "motivo real da falha");
-  assert.equal(attachmentSupport({ department: "Financeiro" }, false), true);
-  assert.match(String(attachmentSupport({ department: "Financeiro" }, true)), /Fase 2/);
-  assert.match(String(attachmentSupport({ department: "Compras" }, false)), /Financeiro/);
+  assert.equal(attachmentSupport({ department: "Financeiro", role: "Financeiro Digital" }, false), true);
+  assert.match(String(attachmentSupport({ department: "Financeiro", role: "Especialista Fiscal" }, false)), /Financeiro/, "documentos são da Ana, não da Marta");
+  assert.equal(attachmentSupport({ department: "Financeiro", role: "Financeiro Digital" }, true), true);
+  assert.match(String(attachmentSupport({ department: "Compras", role: "Comprador Digital" }, false)), /Financeiro/);
 });
 
 test("conversa: aprovação de e-mail externo mostra 'Revisar e decidir', não botões de decisão", () => {
@@ -136,7 +137,7 @@ test("perfil antigo: aba Desempenho oculta (métricas do seed)", () => {
   assert.ok(tabs.includes("Conversa") && !tabs.includes("Desempenho"));
 });
 
-// ------------------------------------------------------------------ central de pendências (etapa C)
+// ------------------------------------------------------------------ pendências na conversa
 
 test("pendências: aprovações pendentes, tarefas com falha e conexões que pedem ação, nada mais", async () => {
   const { buildPending } = await import("../src/features/conversation/pending");
@@ -149,11 +150,11 @@ test("pendências: aprovações pendentes, tarefas com falha e conexões que ped
   assert.equal(result.failed.length, 1);
   assert.equal(result.integrations.length, 2, "desconectada por escolha não é pendência");
   assert.equal(result.total, 4);
-  const page = readFileSync("src/app/(app)/pendencias/page.tsx", "utf8");
-  assert.match(page, /!ready/);
-  assert.match(page, /externalActionId/, "e-mail externo vai para a revisão completa");
-  assert.match(page, /<ExternalEmailReview approval=\{approval\} \/>/, "a revisão abre dentro da própria Central");
-  assert.match(page, /get\("revisar"\)/, "link da conversa ou das notificações já abre a revisão certa");
+  const work = readFileSync("src/components/conversation/chat-work.tsx", "utf8");
+  assert.match(work, /<ExternalEmailReview approval=\{approval\} \/>/, "a revisão do e-mail abre dentro da conversa");
+  assert.match(work, /get\("revisar"\)/, "link das notificações já abre a revisão certa");
+  for (const chat of ["geral", "[employee]"]) assert.match(readFileSync(`src/app/(app)/chat/${chat}/page.tsx`, "utf8"), /<ChatWork work=\{work\}/, chat);
+  assert.match(readFileSync("src/app/(app)/chat/geral/page.tsx", "utf8"), /useChatWork\(team, true\)/, "a geral mostra também as conexões");
 
   // E-mail externo já aprovado que falhou ou está saindo continua pedindo atenção (antes só aparecia em Aprovações).
   const email = buildPending({

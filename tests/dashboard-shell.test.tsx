@@ -96,14 +96,14 @@ test("navegação: limpeza aprovada — removidas dão 404, as demais redirecion
   const redirects: Record<string, string> = {
     "/diretor": "/chat", "/briefing": "/chat", "/equipe": "/chat",
     "/compras": "/chat/carlos", "/atendimento": "/chat/sofia", "/comercial": "/chat/lucas", "/rotinas": "/configuracoes",
-    "/central": "/chat", "/store": "/catalogo",
+    "/central": "/chat", "/pendencias": "/chat/geral", "/store": "/chat", "/catalogo": "/chat",
   };
   for (const [from, to] of Object.entries(redirects)) assert.equal(effectiveRoute(from), to, `${from} → ${to}`);
-  for (const kept of ["/workspace", "/financeiro", "/painel/lista-de-espera", "/configuracoes", "/pendencias", "/catalogo", "/equipe/[id]"]) {
+  for (const kept of ["/workspace", "/financeiro", "/painel/lista-de-espera", "/configuracoes", "/chat/geral", "/equipe/[id]"]) {
     assert.ok(routes.includes(kept), `página removida sem decisão: ${kept}`);
   }
   assert.equal(new Set(shellRoutes.map((item) => item.href)).size, shellRoutes.length, "sem rotas duplicadas");
-  assert.deepEqual(shellRoutesIn("principal").map((item) => item.href), ["/chat", "/pendencias", "/catalogo", "/configuracoes"]);
+  assert.deepEqual(shellRoutesIn("principal").map((item) => item.href), ["/chat", "/configuracoes"]);
   assert.deepEqual(shellRoutesIn("mais").map((item) => item.href), ["/workspace", "/painel/lista-de-espera"]);
   assert.deepEqual(shellRoutesIn("contexto").map((item) => item.href).sort(), Object.values(DEPARTMENT_WORKSPACE).sort(), "departamentos abrem pelo painel do funcionário");
   assert.deepEqual(Object.values(DEPARTMENT_WORKSPACE), ["/financeiro"]);
@@ -111,7 +111,7 @@ test("navegação: limpeza aprovada — removidas dão 404, as demais redirecion
   const sources = execSync("git ls-files src", { encoding: "utf8" }).split("\n").filter((file) => /\.(tsx?|css)$/.test(file) && existsSync(file));
   for (const file of sources) {
     const text = readFileSync(file, "utf8");
-    assert.doesNotMatch(text, /href[=:]\s*[{"`'][^"`']*\/(aprovacoes|atividades|delegacoes)\b/, `link para página removida em ${file}`);
+    assert.doesNotMatch(text, /href[=:]\s*[{"`'][^"`']*\/(aprovacoes|atividades|delegacoes|catalogo|store)\b/, `link para página removida em ${file}`);
   }
 });
 
@@ -125,7 +125,7 @@ test("navegação: rota ativa, conversa por funcionário, trilha e título", () 
   assert.equal(findEmployeeBySlug(team, "carlos")?.id, "uuid-2");
   assert.equal(findEmployeeBySlug(team, "uuid-1")?.name, "Ana", "links antigos por id continuam valendo");
   assert.equal(findEmployeeBySlug(team, "marta"), undefined);
-  assert.ok(isImmersiveRoute("/chat") && isImmersiveRoute("/chat/ana") && isImmersiveRoute("/pendencias") && isImmersiveRoute("/configuracoes"));
+  assert.ok(isImmersiveRoute("/chat") && isImmersiveRoute("/chat/ana") && isImmersiveRoute("/chat/geral") && isImmersiveRoute("/configuracoes"));
   assert.ok(!isImmersiveRoute("/financeiro"));
   assert.deepEqual(shellBreadcrumbs("/workspace", { organization: "Empresa X" }), [{ label: "Empresa X", href: "/chat" }, { label: "Workspace" }]);
   assert.deepEqual(shellBreadcrumbs("/equipe/ana-1", { organization: "Empresa X", employeeName: (id) => id === "ana-1" ? "Ana" : undefined }), [{ label: "Empresa X", href: "/chat" }, { label: "Ana" }, { label: "Perfil" }]);
@@ -133,23 +133,24 @@ test("navegação: rota ativa, conversa por funcionário, trilha e título", () 
   assert.equal(shellDocumentTitle("/financeiro"), "Financeiro · Afterme");
   assert.equal(shellDocumentTitle("/chat"), "Nova conversa · Afterme");
   assert.equal(shellDocumentTitle("/chat/ana", { employeeName: (slug) => findEmployeeBySlug(team, slug)?.name }), "Ana · Afterme");
+  assert.equal(shellDocumentTitle("/chat/geral"), "Geral · Afterme");
   assert.equal(shellDocumentTitle("/chat/xyz"), "Conversa · Afterme");
 });
 
 // ------------------------------------------------------------------ visão geral
 
-const employee = (patch: Partial<Employee>): Employee => ({ id: "e", name: "Ana", initials: "AN", role: "Financeiro Digital", department: "Financeiro", level: "Pleno", description: "", status: "disponível", currentTask: "", tasksCompleted: 0, performance: 97, successRate: 99, averageTime: "", savings: 50000, monthlyPrice: 0, hired: true, color: "#000", skills: [], responsibilities: [], tools: [], ...patch });
+const employee = (patch: Partial<Employee>): Employee => ({ id: "e", name: "Ana", initials: "AN", role: "Financeiro Digital", department: "Financeiro", level: "Pleno", description: "", status: "disponível", currentTask: "", tasksCompleted: 0, performance: 97, successRate: 99, averageTime: "", savings: 50000, color: "#000", skills: [], responsibilities: [], tools: [], ...patch });
 const task = (status: Task["status"], id: string = status): Task => ({ id, employeeId: "e", title: id, description: "", priority: "média", status, dueAt: "", requiresApproval: true, createdAt: "" });
 const approval = (status: Approval["status"], id: string = status): Approval => ({ id, taskId: "t", employeeId: "e", title: id, description: "", impact: "", risk: "baixo", status, amount: 1000, requestedAt: "Agora" });
 
 test("visão geral: contagens diretas dos registros, sem estimativas", () => {
   const overview = buildOverview({
-    employees: [employee({ id: "a", status: "trabalhando" }), employee({ id: "b" }), employee({ id: "c", hired: false })],
+    employees: [employee({ id: "a", status: "trabalhando" }), employee({ id: "b" }), employee({ id: "c" })],
     tasks: [task("recebida"), task("executando"), task("aguardando aprovação"), task("concluída", "c1"), task("concluída", "c2"), task("falhou"), task("cancelada")],
     approvals: [approval("pendente", "p1"), approval("pendente", "p2"), approval("aprovada")],
     activities: Array.from({ length: 9 }, (_, index): Activity => ({ id: String(index), title: "x", description: "", type: "tarefa", createdAt: "Agora" })),
   });
-  assert.equal(overview.hired.length, 2);
+  assert.equal(overview.team.length, 3);
   assert.equal(overview.workingNow, 1);
   assert.deepEqual(overview.inProgress.map((item) => item.status), ["recebida", "executando"]);
   assert.equal(overview.waitingDecision, 1);
@@ -158,11 +159,11 @@ test("visão geral: contagens diretas dos registros, sem estimativas", () => {
   assert.equal(overview.failed, 1);
   assert.equal(overview.recentActivities.length, 6);
   // Campos de demonstração (economia, performance) não entram em nenhum indicador.
-  assert.deepEqual(Object.keys(overview).sort(), ["completed", "failed", "hired", "inProgress", "pendingApprovals", "recentActivities", "waitingDecision", "workingNow"]);
+  assert.deepEqual(Object.keys(overview).sort(), ["completed", "failed", "inProgress", "pendingApprovals", "recentActivities", "team", "waitingDecision", "workingNow"]);
 });
 
 test("Chat First: telas novas não usam estimativas nem mostram o seed antes dos dados reais", () => {
-  for (const file of [["chat", "page.tsx"], ["chat", "[employee]", "page.tsx"]]) {
+  for (const file of [["chat", "page.tsx"], ["chat", "geral", "page.tsx"], ["chat", "[employee]", "page.tsx"]]) {
     const page = readFileSync(join(APP_DIR, ...file), "utf8");
     for (const forbidden of ["buildCrewImpactSummary", "timeSaved", "moneyRecovered", ".performance", ".savings", "Math.round(", "schedules", "CrewOS"]) {
       assert.ok(!page.includes(forbidden), `${file.join("/")} não deve usar ${forbidden}`);
@@ -195,23 +196,28 @@ test("personagens: elenco oficial mapeado pelo primeiro nome", () => {
 
 test("personagens: sem retrato oficial, mostra espaço reservado identificado (nenhuma imagem gerada)", () => {
   const delivered = Object.entries(AFTERME_CHARACTERS).filter(([, character]) => Object.keys(character.assets).length > 0).map(([id]) => id);
-  assert.deepEqual(delivered.sort(), ["ana", "lucas", "sofia"], "só Ana, Lucas e Sofia têm imagens oficiais entregues");
-  const html = renderToStaticMarkup(<CharacterPortrait name="Carlos Comprador" employeeStatus="trabalhando" />);
+  assert.deepEqual(delivered.sort(), ["ana", "carlos", "julia", "lucas", "marta", "sofia"], "os seis têm imagens oficiais entregues");
+  const html = renderToStaticMarkup(<CharacterPortrait name="Beatriz Nova" employeeStatus="trabalhando" />);
   assert.match(html, /data-portrait="placeholder"/);
   assert.match(html, /am-avatar--placeholder/);
-  assert.match(html, /title="Retrato oficial de Carlos em produção"/);
-  assert.match(html, /aria-label="Carlos Comprador, trabalhando"/);
+  assert.match(html, /title="Identidade de Beatriz"/);
+  assert.match(html, /aria-label="Beatriz Nova, trabalhando"/);
+  assert.doesNotMatch(html, /<img/);
+});
+
+test("personagens: identidades fora do catálogo usam iniciais sem retratos antigos", () => {
+  const html = renderToStaticMarkup(<CharacterPortrait name="Rafael" />);
+  assert.match(html, /aria-hidden="true">R<\/span>/);
   assert.doesNotMatch(html, /<img/);
 });
 
 test("personagens: poses previstas, sem imagem inventada e figura ausente sem arquivo", async () => {
   const { CHARACTER_FILES, CharacterFigure, characterAsset, characterAssetPath } = await import("../src/design-system/components/character");
   assert.deepEqual(Object.keys(CHARACTER_FILES).sort(), ["avatar", "fullBody", "portrait", "showcase", "waving"]);
-  assert.equal(characterAssetPath("ana", "waving"), "/characters/ana/waving.webp");
-  assert.equal(characterAssetPath("ana", "showcase"), "/characters/ana/showcase.webp");
-  for (const id of ["carlos", "julia", "marta"]) for (const pose of ["avatar", "portrait", "fullBody", "waving", "showcase"] as const) assert.equal(characterAsset(id, pose), undefined, `${id}/${pose}`);
-  // Sofia e Lucas: só as poses entregues (sem aceno nem showcase).
-  for (const id of ["sofia", "lucas"]) for (const pose of ["waving", "showcase"] as const) assert.equal(characterAsset(id, pose), undefined, `${id}/${pose}`);
+  assert.equal(characterAssetPath("ana", "waving"), "/brand/identities/ana.svg");
+  assert.equal(characterAssetPath("ana", "showcase"), "/brand/identities/ana.svg");
+  // Só a Ana tem aceno; os demais têm avatar, retrato e corpo inteiro.
+  for (const id of ["sofia", "lucas", "carlos", "julia", "marta"]) for (const pose of ["waving", "showcase"] as const) assert.equal(characterAsset(id, pose), undefined, `${id}/${pose}`);
   // Showcase (9:16) ainda não foi entregue para ninguém.
   for (const id of Object.keys(AFTERME_CHARACTERS)) assert.equal(characterAsset(id, "showcase"), undefined, `${id}/showcase`);
   assert.equal(renderToStaticMarkup(<CharacterFigure name="Carlos" pose="waving" />), "");
@@ -220,12 +226,12 @@ test("personagens: poses previstas, sem imagem inventada e figura ausente sem ar
 test("personagens: Ana usa as imagens oficiais entregues, com arquivo presente em public/", async () => {
   const { existsSync } = await import("node:fs");
   const { CharacterFigure, characterAsset, characterAssetPath } = await import("../src/design-system/components/character");
-  for (const pose of ["avatar", "portrait", "fullBody", "waving"] as const) {
+  for (const pose of ["avatar", "portrait"] as const) {
     assert.equal(characterAsset("ana", pose), characterAssetPath("ana", pose));
     assert.ok(existsSync(`public${characterAssetPath("ana", pose)}`), `arquivo de ${pose}`);
   }
   const html = renderToStaticMarkup(<CharacterPortrait name="Ana Financeira" employeeStatus="trabalhando" />);
-  assert.match(html, /<img[^>]+src="[^"]*%2Fcharacters%2Fana%2Favatar\.webp/);
+  assert.match(html, /<img[^>]+src="\/brand\/identities\/ana\.svg/);
   assert.doesNotMatch(html, /data-portrait="placeholder"/);
-  assert.match(renderToStaticMarkup(<CharacterFigure name="Ana" pose="waving" />), /src="\/characters\/ana\/waving\.webp"/);
+  assert.equal(renderToStaticMarkup(<CharacterFigure name="Ana" pose="waving" />), "");
 });

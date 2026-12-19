@@ -1,4 +1,6 @@
-import { CheckCircle2 } from "lucide-react";
-import { Logo } from "./logo";
+import { AuthFrame } from "@/components/auth/auth-frame";
 
-export function AuthShell({ children }: { children: React.ReactNode }) { return <main className="auth-page"><section className="auth-showcase"><Logo /><div className="auth-quote"><p className="eyebrow">O sistema operacional da força de trabalho digital</p><h1>Monte sua equipe de <span className="gradient-text">funcionários digitais.</span></h1><p>Sua empresa continua trabalhando, organizando e entregando — sempre com você no controle das decisões importantes.</p></div><div className="auth-proof"><span><CheckCircle2 size={14} style={{ display: "inline", verticalAlign: -2 }} /> Supervisão humana</span><span><CheckCircle2 size={14} style={{ display: "inline", verticalAlign: -2 }} /> Histórico completo</span><span><CheckCircle2 size={14} style={{ display: "inline", verticalAlign: -2 }} /> Permissões granulares</span></div></section><section className="auth-form-side">{children}</section></main>; }
+/** Login, cadastro e senha: formulário à esquerda, a equipe à direita (visual Afterme). */
+export function AuthShell({ children }: { children: React.ReactNode }) {
+  return <AuthFrame>{children}</AuthFrame>;
+}

@@ -9,18 +9,18 @@ npm install
 npm run dev
 ```
 
-Abra `http://localhost:3000`. A aplicação inicia em modo demonstração, sem depender de serviços externos. O estado de delegações, contratações, integrações e aprovações é persistido no `localStorage`.
+Abra `http://localhost:3000`. A aplicação inicia em modo demonstração, sem depender de serviços externos. O estado de delegações, integrações e aprovações é persistido no `localStorage`.
 
 O modo demonstração é identificado na interface e não executa ações externas. Em produção ele fica bloqueado por padrão; use `CREWOS_ALLOW_DEMO=true` somente em ambientes de apresentação controlados.
 
 Rotas de apresentação:
 
 - `/login` — entrada e recuperação de acesso;
-- `/onboarding` — configuração da empresa e montagem da equipe;
+- `/onboarding` — configuração da empresa (a equipe completa já vem pronta);
 - `/chat` — nova conversa (perguntar ou delegar); `/chat/ana`, `/chat/carlos`… — conversa com cada funcionário;
 - `/pendencias` — decisões, revisão de e-mails externos, falhas e conexões que dependem de você;
 - `/configuracoes` — empresa, conta, integrações, rotinas e assinatura;
-- `/catalogo` — contratar funcionários; `/financeiro` e `/workspace` — áreas de trabalho;
+- `/financeiro` e `/workspace` — áreas de trabalho;
 - `/equipe/ana` — perfil, memória, ferramentas e permissões.
 
 ## Backend multiusuário com Supabase
@@ -31,8 +31,9 @@ Rotas de apresentação:
    - `supabase/migrations/202608060001_initial_schema.sql`;
    - `supabase/migrations/202608060002_multi_user_backend.sql`.
    - `supabase/migrations/202608060003_continuous_operations.sql`.
-   - `supabase/migrations/202608060004_crew_intelligence.sql`.
-4. Execute `supabase/seed.sql` para publicar o catálogo (cinco modelos de funcionários e ferramentas iniciais). Ele é idempotente e não cria nenhuma empresa. O tenant fictício "Construtora Alpha" fica separado em `supabase/seed/demo.sql` e só deve ser aplicado explicitamente em ambientes de demonstração, nunca em produção.
+   - `supabase/migrations/202608060004_crew_intelligence.sql`;
+   - as demais de `supabase/migrations`, na ordem do nome. `202612180002_default_team.sql` dá a equipe completa a todas as empresas, novas e existentes.
+4. Execute `supabase/seed.sql` para publicar o catálogo (os sete funcionários padrão e as ferramentas iniciais). Ele é idempotente e não cria nenhuma empresa. O tenant fictício "Construtora Alpha" fica separado em `supabase/seed/demo.sql` e só deve ser aplicado explicitamente em ambientes de demonstração, nunca em produção.
 5. Em Authentication → URL Configuration, adicione `http://localhost:3000/auth/callback` e a URL equivalente de produção aos redirects permitidos.
 
 Com as variáveis configuradas, o modo multiusuário é ativado automaticamente. Sem elas, a aplicação mantém o modo demo local para apresentações.

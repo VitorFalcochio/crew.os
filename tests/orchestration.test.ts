@@ -16,8 +16,9 @@ const today = new Date().toISOString().slice(0, 10);
 
 function world(role = "Analista Financeiro") {
   const db = new FakeSupabase()
-    .seed("digital_employees", [{ id: "emp-ana", organization_id: ORG, name: "Ana", role_name: role, department: "Financeiro", status: "disponivel", configuration: {} }])
-    .seed("tasks", [{ id: "task-1", organization_id: ORG, employee_id: "emp-ana", title: "Cobrar vencidos", description: "Verificar recebíveis vencidos", priority: "alta", status: "recebida", requires_approval: true }])
+    .seed("organization_members", [{ organization_id: ORG, user_id: "requester", role: "member" }])
+    .seed("digital_employees", [{ id: "emp-ana", organization_id: ORG, name: "Ana", role_name: role, department: "Financeiro", status: "disponivel", configuration: role === "Analista Financeiro" ? { legacyWorkflow: "financial-collections" } : {} }])
+    .seed("tasks", [{ id: "task-1", organization_id: ORG, employee_id: "emp-ana", created_by: "requester", title: "Cobrar vencidos", description: "Verificar recebíveis vencidos", priority: "alta", status: "recebida", requires_approval: true }])
     .seed("financial_accounts", [
       { id: "fa-1", organization_id: ORG, customer_name: "Cliente A", document: "NF 1", amount: 1200, due_date: "2020-01-10", direction: "receivable", status: "overdue" },
       { id: "fa-2", organization_id: ORG, customer_name: "Cliente B", document: "NF 2", amount: 300, due_date: today, direction: "receivable", status: "open" },
@@ -28,6 +29,19 @@ function world(role = "Analista Financeiro") {
 }
 
 const job = (overrides: Partial<JobRecord>): JobRecord => ({ id: "job-1", organization_id: ORG, task_id: "task-1", employee_id: "emp-ana", job_type: "execute_task", payload: { task_id: "task-1" }, status: "running", priority: 50, attempt: 1, max_attempts: 5, ...overrides });
+
+for (const kind of ["viewer", "removed", "foreign-tenant", "foreign-employee"] as const) {
+  test(`Fase 0 worker: ${kind} não inicia execução administrativa`, async () => {
+    const { db, queue, worker } = world();
+    if (kind === "viewer") db.table("organization_members")[0].role = "viewer";
+    if (kind === "removed") db.table("organization_members").splice(0);
+    const result = await worker.process(job(kind === "foreign-tenant" ? { organization_id: "org-b" } : kind === "foreign-employee" ? { employee_id: "emp-b" } : {}));
+    assert.equal(result.status, "failed");
+    assert.equal(queue.events.at(-1)?.retryable, false);
+    for (const table of ["provider_runs", "tool_executions", "approvals", "activities", "task_steps"]) assert.equal(db.table(table).length, 0, table);
+    assert.equal(db.table("tasks")[0].status, "recebida");
+  });
+}
 
 test("ação financeira sensível para antes da autorização e não executa ferramenta de envio", async () => {
   const { db, queue, worker } = world();

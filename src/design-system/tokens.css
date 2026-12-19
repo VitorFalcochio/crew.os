@@ -15,11 +15,11 @@
   /* ------------------------------------------------------------ primitivos: cor */
   /* Neutros quentes ("papel e tinta"): base de toda a interface. */
   --am-color-neutral-0: #ffffff;
-  --am-color-neutral-25: #fbfbfa;
-  --am-color-neutral-50: #f7f7f5;
-  --am-color-neutral-100: #efefec;
-  --am-color-neutral-150: #e8e8e4;
-  --am-color-neutral-200: #e0e0db;
+  --am-color-neutral-25: #faf8f3;
+  --am-color-neutral-50: #F5F3ED;
+  --am-color-neutral-100: #eeeae2;
+  --am-color-neutral-150: #e5e1d8;
+  --am-color-neutral-200: #DAD7CF;
   --am-color-neutral-300: #cfcfc9;
   --am-color-neutral-400: #a6a6a0;
   --am-color-neutral-500: #7a7a74;
@@ -27,8 +27,8 @@
   --am-color-neutral-700: #41413d;
   --am-color-neutral-800: #2a2a27;
   --am-color-neutral-850: #212120;
-  --am-color-neutral-900: #1a1a18;
-  --am-color-neutral-950: #111110;
+  --am-color-neutral-900: #171715;
+  --am-color-neutral-950: #171715;
 
   /* Ember: a cor da marca. Usada com parcimônia (marca, foco, destaque pontual). */
   --am-color-ember-50: #fff5ef;
@@ -36,8 +36,8 @@
   --am-color-ember-200: #fdc8ab;
   --am-color-ember-300: #f9a179;
   --am-color-ember-400: #f27a47;
-  --am-color-ember-500: #e25a22;
-  --am-color-ember-600: #c2461a;
+  --am-color-ember-500: #EA552E;
+  --am-color-ember-600: #b83c1c;
   --am-color-ember-700: #9c3717;
   --am-color-ember-800: #7c2e17;
   --am-color-ember-900: #632815;
@@ -63,8 +63,8 @@
 
   /* ------------------------------------------------------------ tipografia */
   --am-font-sans: var(--am-font-geist, "Geist"), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --am-font-display: var(--am-font-instrument, "Instrument Serif"), ui-serif, Georgia, serif;
-  --am-font-mono: var(--am-font-geist-mono, "Geist Mono"), ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --am-font-display: var(--am-font-manrope, "Manrope"), ui-sans-serif, system-ui, sans-serif;
+  --am-font-mono: var(--am-font-plex, "IBM Plex Mono"), ui-monospace, "SFMono-Regular", Menlo, monospace;
 
   /* Escala: tamanho / altura de linha. Mínimo 12px (hoje o produto usa 5–9px). */
   --am-text-xs: 12px;     --am-leading-xs: 16px;
@@ -147,7 +147,7 @@
   color-scheme: light;
 
   --am-bg: var(--am-color-neutral-50);              /* fundo do painel */
-  --am-bg-marketing: var(--am-color-neutral-0);     /* fundo do site */
+  --am-bg-marketing: var(--am-color-neutral-50);     /* fundo do site */
   --am-surface: var(--am-color-neutral-0);
   --am-surface-subtle: var(--am-color-neutral-25);
   --am-surface-sunken: var(--am-color-neutral-100);
@@ -172,9 +172,9 @@
   --am-primary-active: var(--am-color-neutral-950);
   --am-on-primary: var(--am-color-neutral-0);
 
-  --am-brand: var(--am-color-ember-600);
-  --am-brand-hover: var(--am-color-ember-700);
-  --am-on-brand: var(--am-color-neutral-0);
+  --am-brand: var(--am-color-ember-500);
+  --am-brand-hover: var(--am-color-ember-400);
+  --am-on-brand: var(--am-color-neutral-950);
   --am-brand-text: var(--am-color-ember-700);
   --am-brand-soft: var(--am-color-ember-50);
   --am-brand-border: var(--am-color-ember-200);

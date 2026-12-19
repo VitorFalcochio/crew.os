@@ -1,0 +1,49 @@
+{
+  "mode": "built-in image_gen",
+  "createdAt": "2026-12-18",
+  "prompts": [
+    {
+      "key": "office",
+      "args": {
+        "referenced_image_paths": [
+          "public/brand/equipe.webp"
+        ],
+        "transparent_background": false,
+        "prompt": "Use case: stylized-concept. Create one exclusive cinematic wide landscape 16:9 illustration for Afterme, a Brazilian digital employee product. Reference image 1 is the MANDATORY identity/model/color reference for ALL SIX original characters. Preserve their exact facial identities, hairstyles, distinctive faces, 3D proportions, fabric textures and outfits: Sofia purple sweater beige trousers with headset, Lucas blue sweater over white collar and beige trousers, Ana green sweater brunette bun black trousers white shoes, Carlos bearded man charcoal sweater brown trousers clipboard, Júlia copper curly bun gold hoops burnt-orange sweater black trousers, Marta mature gray bob black glasses burgundy sweater black trousers. Keep the same premium friendly stylized 3D character model language, not realistic humans, no replacement faces. Scene: a believable refined Brazilian small-business office at warm late afternoon, walnut meeting table, frosted glass partitions, a plant, warm concrete, amber side light, cinematographic depth of field and natural fabric/wood. These SIX characters are actively collaborating around the table, NOT posing in a straight line: Ana and Carlos reviewing blank paperwork in foreground; Júlia with a blank campaign board on right; Sofia wearing her original headset near a laptop, Lucas discussing with Marta. Show distinct faces clearly and without occlusion. 35mm editorial camera medium-wide, calm purposeful business atmosphere. Hero-quality art direction with negative breathing room around the subjects; keep important faces and hands inside central 80 percent for responsive crop. Subtle green, charcoal, purple and warm ember palette from references. All papers, board cards and screens must be blank or have abstract unlabelled shapes only. Absolutely no generated words, numbers, logos, letter-like glyphs, app UI, charts, captions or watermarks. No stock human photos, no extra people, no new costumes. Output a complete scene with opaque background, not a collage or contact sheet."
+      }
+    },
+    {
+      "key": "ana",
+      "args": {
+        "referenced_image_paths": [
+          "public/characters/ana/portrait.webp",
+          "public/characters/ana/full-body.webp"
+        ],
+        "transparent_background": true,
+        "prompt": "Use case: stylized-concept. Asset: exclusive Afterme character-in-action transparent 3D vignette. Images 1 and 2 are MANDATORY references for Ana's exact identity: same young woman, large warm brown eyes, expressive eyebrows, brunette high bun, facial proportions, green knit sweater, black tailored trousers, belt and white sneakers. Preserve her exact original 3D modeling style, personality, colours and face; change pose only. Ana is seated naturally at a compact sculptural pale walnut desk, angled three-quarter view, carefully sorting two blank financial documents with a green folder and a small brass calculator whose keys have no glyphs. One thin charcoal laptop facing Ana so viewer sees its back, NO interface. A neat physical paper stack, restrained green binder clip, tangible tactile paper. Her face and both hands visible, focused reassuring expression, no waving or generic standing pose. Show the complete character, chair and desk in a coherent single-object silhouette with breathing room on all sides; 4:3 landscape composition. Premium physically based 3D render, soft warm studio key, subtle realistic knitted fabric, shadows only under objects, clean high fidelity. TRUE transparent alpha outside the vignette, no opaque studio rectangle, no fake checkerboard. No words, numbers, readable text, logo, watermark, UI, floating icons or generic SaaS symbols. Props communicate financial document review. All papers blank. Do not change her original facial identity or clothes."
+      }
+    },
+    {
+      "key": "carlos",
+      "args": {
+        "referenced_image_paths": [
+          "public/characters/carlos/portrait.webp",
+          "public/characters/carlos/full-body.webp"
+        ],
+        "transparent_background": true,
+        "prompt": "Use case: stylized-concept. Asset: exclusive Afterme purchasing character-in-action on transparent background. Reference images 1 and 2 are MANDATORY exact identity and styling reference for Carlos. Preserve the same friendly large brown eyes, voluminous dark swept hair, full dark beard and mustache, face shape, stocky stylized body, charcoal knit sweater, brown trousers and brown leather shoes. Same premium stylized 3D model and fabric textures. Pose: Carlos standing in a slight forward lean over a narrow walnut workbench, actively comparing THREE physical supplier proposal folders arranged in a deliberate fan, holding his original brown clipboard in one hand and pointing to one document with the other. Blank white pages, muted blue/olive/manila folders, a small kraft parcel and a tidy metal ruler support purchasing context. Face unobscured, attentive slight smile, eye line down toward the proposals; clearly recognizable as exact original character. Full complete body and workbench silhouette with margins; three-quarter camera, sophisticated premium 3D studio vignette, 4:3 landscape. TRUE TRANSPARENT alpha outside character and props, soft grounded contact shadow. No rectangular background, no room, no floating generic icons, no text, digits, lettering, logos, watermarks, app interface or charts. Keep original outfit, proportions, hairstyle and facial identity faithfully."
+      }
+    },
+    {
+      "key": "julia",
+      "args": {
+        "referenced_image_paths": [
+          "public/characters/julia/portrait.webp",
+          "public/characters/julia/full-body.webp"
+        ],
+        "transparent_background": true,
+        "prompt": "Use case: stylized-concept. Asset: original Afterme marketing character-in-action, transparent 3D vignette. Images 1 and 2 are mandatory exact identity/style references for Júlia. Preserve her copper-red curly high bun with loose curls, freckles, expressive warm brown eyes, same facial proportions, gold hoop earrings, burnt orange knitted sweater, black wide-leg trousers, belt and white sneakers. Same stylized premium 3D modeling language and cheerful confident personality. Pose: Júlia standing naturally beside a slim freestanding campaign planning easel, placing one BLANK warm-cream index card onto the board with one hand, original fine stylus in the other. Board contains exactly six large unlabelled colour paper rectangles in warm ember, cream and soft blush; no text, no actual interface. Include a compact open charcoal laptop facing away and three physical paper colour swatches on a very small walnut side pedestal, no extra ornaments. Face unobscured and recognizable, eyes open, engaged creative expression. Full figure and complete easel with breathing room, 3/4 editorial view, 4:3 landscape. TRUE transparent alpha around the entire scene, no background rectangle or fake checkerboard, subtle contact shadows. Premium fabric and paper materials, soft warm studio lighting. No words, letters, numbers, logos, watermark, generated UI, app screens, charts, floating icons or collage. Preserve facial identity, outfit and accessories exactly; only create a meaningful new working pose."
+      }
+    }
+  ]
+}

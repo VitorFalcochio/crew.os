@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, "crew-v2/**"]
+    branches: [main, "crew-v2/**", "afterme/**"]
   pull_request:
 
 permissions:

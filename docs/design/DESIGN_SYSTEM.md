@@ -1,3 +1,5 @@
+> Identidade visual vigente: [Afterme — continuidade](rebranding/IDENTITY.md). As orientações visuais abaixo sobre retratos individuais e paleta anterior foram substituídas pelo rebranding.
+
 # Afterme — Design System
 
 > **Afterme** · *O trabalho continua.*
@@ -236,7 +238,7 @@ O elenco fica em `src/design-system/components/character.tsx` (`AFTERME_CHARACTE
 
 Para ativar: copie o arquivo e registre o caminho em `assets` (por exemplo `assets: { avatar: characterAssetPath("ana", "avatar") }`). Sem arquivo, avatar e retrato mostram um espaço reservado identificado e as figuras simplesmente não aparecem. Nenhuma imagem deve ser gerada ou alterada pelo código.
 
-**Entregues:** Ana, nas quatro poses. Os arquivos vieram das três imagens oficiais (retrato, corpo inteiro e acenando), só convertidos para WebP e redimensionados (retrato 512×512, corpo inteiro e aceno com 960 px de altura). O `avatar` é um recorte do rosto do próprio retrato (192×192), para ficar legível em tamanhos pequenos. Sofia e Lucas chegaram depois (retrato, avatar e corpo inteiro, com o mesmo tratamento). Carlos, Júlia e Marta continuam com espaço reservado. A pose `showcase` (9:16, `showcase.webp`) é a imagem do carrossel do site e ainda não foi entregue para ninguém.
+**Entregues:** Ana, nas quatro poses. Os arquivos vieram das três imagens oficiais (retrato, corpo inteiro e acenando), só convertidos para WebP e redimensionados (retrato 512×512, corpo inteiro e aceno com 960 px de altura). O `avatar` é um recorte do rosto do próprio retrato (192×192), para ficar legível em tamanhos pequenos. Sofia e Lucas chegaram depois (retrato, avatar e corpo inteiro, com o mesmo tratamento). Carlos, Júlia e Marta completaram o elenco com as mesmas três poses. A pose `showcase` (9:16, `showcase.webp`) é a imagem do carrossel do site e ainda não foi entregue para ninguém.
 
 **Cor de identidade (`tone`).** Cada personagem pode ter uma cor tirada do figurino oficial: `solid` (a roupa), `soft` (fundo claro) e `text` (legível sobre fundo claro). Ela só é registrada quando a arte chega, por amostragem da própria imagem. A da Ana vem do suéter verde (`#266F44`). Sem `tone`, as telas usam neutros: a cor nunca é inventada. O site comercial usa a cor no explorador de funcionários (ver `docs/design/LANDING_PAGE.md`).
 

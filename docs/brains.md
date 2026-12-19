@@ -15,6 +15,8 @@ Um cérebro define:
 
 O `registry.ts` resolve primeiro a chave explícita `configuration.brainKey` do funcionário. Para cadastros antigos, usa o cargo e o departamento como fallback. O `ContinuousWorker` transforma a definição em uma política de sistema antes de pedir o plano ao provider.
 
+No chat, a Ana usa o mesmo cérebro pelo [Afterme Engine](architecture/AFTERME_ENGINE.md).
+
 ## Criar um novo cérebro
 
 1. Crie um módulo com `defineBrain(...)`.

@@ -10,12 +10,11 @@ export interface OverviewInput { employees: Employee[]; tasks: Task[]; approvals
  * tendência ou meta. Quando um número não existe nos dados, ele não aparece.
  */
 export function buildOverview({ employees, tasks, approvals, activities }: OverviewInput) {
-  const hired = employees.filter((employee) => employee.hired);
   const inProgress = tasks.filter((task) => IN_PROGRESS_STATUSES.includes(task.status));
   const pendingApprovals = approvals.filter((approval) => approval.status === "pendente");
   return {
-    hired,
-    workingNow: hired.filter((employee) => employee.status === "trabalhando").length,
+    team: employees,
+    workingNow: employees.filter((employee) => employee.status === "trabalhando").length,
     inProgress,
     waitingDecision: tasks.filter((task) => task.status === "aguardando aprovação").length,
     pendingApprovals,

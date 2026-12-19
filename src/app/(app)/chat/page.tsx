@@ -1,74 +1,61 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { UserPlus } from "lucide-react";
-import { buttonClassName } from "@/design-system/components/button";
-import { EmptyState } from "@/design-system/components/identity";
-import { ChatComposer, ChatTopbar, IntentSwitch } from "@/components/conversation/chat-ui";
+import { ChatComposer, ChatTopbar } from "@/components/conversation/chat-ui";
 import { useDemo } from "@/features/demo/demo-provider";
-import { queueOutgoingMessage, type ChatIntent } from "@/features/conversation/chat-store";
+import { TEAM_CHAT_ID, queueOutgoingMessage } from "@/features/conversation/chat-store";
 import { buildPending } from "@/features/conversation/pending";
-import { chatSuggestionsFor } from "@/features/conversation/use-employee-chat";
-import { useIntentFromUrl } from "@/features/conversation/use-intent-from-url";
-import { chatHref } from "@/features/shell/navigation";
-import type { Employee } from "@/types/domain";
+import { SkillChips, type SkillSuggestion } from "@/components/conversation/skill-chips";
+import { isReady, skillsFor, suggestedSkills } from "@/features/skills/registry";
+import { useCapabilities } from "@/features/skills/use-capabilities";
+import { TEAM_CHAT_HREF, chatHref } from "@/features/shell/navigation";
 import "@/components/conversation/chat.css";
 
 /** Nova conversa: tela inicial da área autenticada (Chat First). */
 export default function NewConversationPage() {
   const router = useRouter();
-  const { ready, employees, approvals, tasks, integrations } = useDemo();
-  const hired = employees.filter((employee) => employee.hired);
-  const [selected, setSelected] = useState<string>();
-  const [intent, setIntent] = useState<ChatIntent>("ask");
-  useIntentFromUrl(setIntent);
-  const target = hired.find((employee) => employee.id === selected) ?? hired[0];
+  const { ready, employees, approvals, tasks, integrations, chatSession } = useDemo();
   const pending = buildPending({ approvals, tasks, integrations }).total;
 
-  function start(employee: Employee, text: string, as: ChatIntent = "ask") {
-    queueOutgoingMessage({ employeeId: employee.id, text, intent: as });
-    router.push(chatHref(employee));
+  // Uma habilidade por pessoa: primeiro quem já pode trabalhar agora.
+  const { capabilities, loaded } = useCapabilities();
+  const offers: SkillSuggestion[] = employees.flatMap((employee) => suggestedSkills(skillsFor(employee), capabilities, 1).map((skill) => ({ skill, employee })));
+  const able = new Set(offers.filter(({ skill }) => isReady(skill, capabilities)));
+  const suggestions = [...able, ...offers.filter((item) => !able.has(item))].slice(0, 4);
+
+  function pick({ skill, employee }: SkillSuggestion) {
+    const owner = employees.find((item) => item.id === employee?.id);
+    if (!owner) return;
+    queueOutgoingMessage(chatSession, { employeeId: owner.id, text: skill.title, skillId: skill.id });
+    router.push(chatHref(owner));
+  }
+
+  function start(text: string) {
+    queueOutgoingMessage(chatSession, { employeeId: TEAM_CHAT_ID, text });
+    router.push(TEAM_CHAT_HREF);
   }
 
   return (
     <>
-      <ChatTopbar>{ready && target ? <p className="am-chat-topbar__title">Nova conversa</p> : <h1>Nova conversa</h1>}</ChatTopbar>
+      <ChatTopbar>{ready ? <p className="am-chat-topbar__title">Nova conversa</p> : <h1>Nova conversa</h1>}</ChatTopbar>
       {!ready ? (
         <div className="am-chat-skeleton" aria-busy="true"><span /><span /><span /><span className="am-sr-only">Carregando</span></div>
-      ) : !target ? (
-        <div className="am-chat-state">
-          <EmptyState
-            icon={<UserPlus size={20} />}
-            title="Sua equipe ainda está vazia"
-            description="Contrate um funcionário digital para começar a conversar e delegar."
-            action={<Link href="/catalogo" className={buttonClassName({ size: "sm" })}>Contratar funcionário</Link>}
-          />
-        </div>
       ) : (
         <section className="am-chat-new" aria-labelledby="am-chat-new-title">
           <div className="am-chat-new__inner">
-                        <h1 id="am-chat-new-title">O que precisa ser feito?</h1>
+            <p className="am-chat-new__eyebrow">O trabalho continua.</p>
+            <h1 id="am-chat-new-title">O que precisa ser feito?</h1>
             <ChatComposer
-              placeholder={intent === "delegate" ? `Descreva a tarefa para ${target.name}…` : `Pergunte algo para ${target.name}…`}
-              submitLabel={intent === "delegate" ? "Delegar tarefa" : "Enviar"}
+              placeholder="Pergunte ou peça uma tarefa para a equipe…"
+              mentions={employees}
               autoFocus
-              attachments="Anexe arquivos dentro da conversa com o funcionário"
-              onSubmit={(text) => start(target, text, intent)}
-            >
-              <IntentSwitch value={intent} onChange={setIntent} />
-              <label className="am-chat-select">
-                <span>Para</span>
-                <select value={target.id} onChange={(event) => setSelected(event.target.value)} aria-label="Funcionário">
-                  {hired.map((employee) => <option key={employee.id} value={employee.id}>{employee.name}</option>)}
-                </select>
-              </label>
-            </ChatComposer>
-            <ul className="am-chat-chips" aria-label="Sugestões">
-              {chatSuggestionsFor(target.id).map((suggestion) => <li key={suggestion}><button type="button" onClick={() => start(target, suggestion)}>{suggestion}</button></li>)}
-            </ul>
-            {pending > 0 && <p className="am-chat-new__note"><Link href="/pendencias">{pending} {pending === 1 ? "pendência aguarda" : "pendências aguardam"} você na Central de pendências</Link></p>}
+              attachments="Anexe arquivos na conversa com o Financeiro"
+              onSubmit={start}
+            />
+            {loaded && <SkillChips items={suggestions} capabilities={capabilities} onPick={pick} />}
+            <p className="am-chat-new__note">A mensagem vai para todos. Use @ para falar com uma pessoa só.</p>
+            {pending > 0 && <p className="am-chat-new__note"><Link href={TEAM_CHAT_HREF}>{pending} {pending === 1 ? "pendência aguarda" : "pendências aguardam"} você na conversa geral</Link></p>}
           </div>
         </section>
       )}

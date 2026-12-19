@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-/** Rota antiga do catálogo: preservada como redirecionamento. */
+/** Contratação encerrada em 2026-12-18: todos os funcionários já estão na equipe. Links antigos caem na conversa. */
 export default function StoreRedirect() {
-  redirect("/catalogo");
+  redirect("/chat");
 }

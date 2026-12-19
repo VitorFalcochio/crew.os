@@ -1,0 +1,99 @@
+/* A live product screen inside a CSS-built aluminium notebook. */
+.am-theme.am-lp .am-lp-demo-frame {
+  padding: 0;
+  background: transparent;
+  border-radius: 0;
+  box-shadow: none;
+}
+.am-theme.am-lp .am-lp-demo { gap: 28px; }
+.am-theme.am-lp .am-lp-demo__bar { padding-inline: 4%; gap: 16px; }
+.am-laptop { position: relative; padding-bottom: 28px; isolation: isolate; }
+.am-laptop__lid {
+  position: relative;
+  width: 93%;
+  margin-inline: auto;
+  padding: 20px 12px 16px;
+  border: 2px solid #767570;
+  border-radius: 24px 24px 9px 9px;
+  background: #20211f;
+  box-shadow: inset 0 0 0 1px #ffffff25, 0 18px 48px -24px #17171540;
+}
+.am-laptop__camera {
+  position: absolute;
+  top: 6px;
+  left: calc(50% - 3px);
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #121719;
+  box-shadow: inset 0 0 0 1px #404747;
+}
+.am-theme.am-lp .am-laptop .am-lp-demo__window {
+  aspect-ratio: 16 / 10;
+  min-height: 0;
+  height: auto;
+  grid-template-columns: 20% minmax(0, 1fr);
+  overflow: hidden;
+  border: 1px solid #0c0d0b;
+  border-radius: 7px;
+  box-shadow: none;
+}
+.am-theme.am-lp .am-laptop .am-lp-demo__sidebar { min-height: 0; overflow: hidden; }
+.am-theme.am-lp .am-laptop .am-lp-demo__chat { min-height: 0; overflow: hidden; background: var(--am-ivory); }
+.am-theme.am-lp .am-laptop .am-lp-demo__head { flex: none; background: var(--am-ivory); }
+.am-theme.am-lp .am-laptop .am-lp-demo__messages {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.am-theme.am-lp .am-laptop .am-lp-demo__composer { flex: none; background: var(--am-surface); }
+.am-laptop__base {
+  position: relative;
+  height: 22px;
+  margin-top: -2px;
+  border: 1px solid #9b9993;
+  border-top-color: #eeede8;
+  border-radius: 2px 2px 44% 44% / 2px 2px 16px 16px;
+  background: linear-gradient(90deg, #96958f, #d4d3cd 3%, #f0efea 16%, #c8c7c1 50%, #e8e7e1 84%, #cfcec8 97%, #8c8b85);
+  box-shadow: inset 0 -5px 5px #53534e35, inset 0 2px 1px #ffffff9c;
+}
+.am-laptop__base > span {
+  position: absolute;
+  top: -1px;
+  left: 43%;
+  width: 14%;
+  height: 8px;
+  border-radius: 0 0 12px 12px;
+  background: linear-gradient(#999891, #c7c6c0);
+  box-shadow: inset 0 -1px 1px #ffffff85;
+}
+.am-laptop__shadow {
+  position: absolute;
+  z-index: -1;
+  bottom: 18px;
+  left: 4%;
+  width: 92%;
+  height: 20px;
+  border-radius: 50%;
+  background: #17171530;
+  filter: blur(12px);
+}
+@media (max-width: 900px) {
+  .am-theme.am-lp .am-laptop .am-lp-demo__window { grid-template-columns: minmax(0, 1fr); aspect-ratio: 4 / 3; }
+  .am-laptop__lid { padding: 16px 8px 12px; border-radius: 18px 18px 6px 6px; }
+  .am-theme.am-lp .am-laptop .am-lp-demo__sidebar { display: none; }
+}
+@media (max-width: 540px) {
+  .am-theme.am-lp .am-lp-demo__bar { justify-content: center; padding-inline: 0; }
+  .am-theme.am-lp .am-lp-demo__bar > .am-badge { font-size: 10px; }
+  .am-theme.am-lp .am-lp-demo__scenarios button { padding-inline: 12px; }
+  .am-laptop__lid { width: 96%; padding: 14px 5px 8px; border-radius: 12px 12px 4px 4px; }
+  .am-laptop__camera { top: 4px; width: 4px; height: 4px; left: calc(50% - 2px); }
+  .am-theme.am-lp .am-laptop .am-lp-demo__window { aspect-ratio: auto; height: 480px; border-radius: 4px; }
+  .am-theme.am-lp .am-laptop .am-lp-demo__head { padding: 12px; }
+  .am-theme.am-lp .am-laptop .am-lp-demo__messages { padding: 16px 12px; }
+  .am-theme.am-lp .am-laptop .am-lp-demo__msg > p { font-size: 14px; }
+  .am-laptop__base { height: 14px; }
+  .am-laptop__base > span { height: 5px; }
+}
